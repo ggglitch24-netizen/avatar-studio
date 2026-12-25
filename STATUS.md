@@ -213,3 +213,22 @@
   worklet asset; Avatar Studio.exe PE32+ x86-64).
 - Next: T3 Windows gates (per-app WASAPI + real recording/ffprobe),
   full phone-loop E2E incl. tone/pitch, GitHub link for Setup.exe CI + Pages.
+
+## Update 2026-12-25 (later 4): why 0.2.0 doesn't show in-app yet
+- Owner screenshot (Settings tab) shows the 0.1.0 build running: footer
+  "الإصدار 0.1.0", update check returns "✓ أنت على أحدث إصدار (0.1.0)".
+  Two reasons: (1) he is running the old zip, not the new 0.2.0 one;
+  (2) the LIVE manifest at racing-tempest-4qyqmid.tmp.now still serves
+  version 0.1.0 — site/updates/latest.json (0.2.0) exists only in the repo.
+- Live site re-verified HTTP 200 (claimed/permanent under the owner's
+  account). Redeploying from this sandbox is NOT possible to that project:
+  the CLI here is logged out, the Arena Vercel connector account differs
+  and is read-only for creates, and tokens must never be pasted in chat.
+  A fresh `vercel deploy --temporary` was rejected for now: it would mint
+  a different URL and orphan the update feed baked into delivered builds.
+- Owner given the exact clean path (his PC, logged into his account):
+  download site/ + the new latest.json from the workspace, then
+  `npm i -g vercel`, `vercel login`, in site/: `vercel link` (choose the
+  existing racing-tempest project), `vercel deploy --prod`. Once live,
+  even the installed 0.1.0 app will offer 0.2.0 on re-check (mechanism
+  already proven by the owner's screenshot reaching the live manifest).
