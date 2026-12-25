@@ -162,3 +162,37 @@ configured shortcuts; never log/store/send keystrokes).
   already-installed superpowers/frontend/webapp-testing skills cover the
   need. Microsoft `playwright-cli` skill exists (251.8K) but Anthropic
   `webapp-testing` was already installed per the prompt.
+
+## 7. T2 recording-to-disk + Vercel CLI setup (2026-12-25)
+
+- **Skills searched for recording/ffmpeg:** `npx skills find "ffmpeg
+  recording" / "screen recording" / "electron recording"` — top hits are
+  video-editing/marketing or mobile-test skills (heygen media-use,
+  software-mansion argent), none is a trustworthy Electron-recording
+  skill, so nothing was installed. The proven implementation pattern
+  (multiple independent reports) is: `MediaRecorder.start(1000)`, send
+  each chunk over IPC as it arrives, append sequentially to a
+  `fs.WriteStream` in the main process; holding the whole Blob/array in
+  the renderer breaks long recordings (memory blow-up, `arrayBuffer()`
+  failures past ~2 GiB). Implemented as `ChunkedFileWriter`
+  (shared, unit-tested) + main-process handlers; Electron shows a save
+  dialog first and surfaces disk-write failures in the UI.
+- **Vercel agent setup (per vercel.com/get-started.md):** CLI 69.10.0
+  installed; `vercel whoami` = logged out (no token in env — and per
+  the `vercel-cli-with-tokens` skill, tokens must go through the
+  `VERCEL_TOKEN` env var, never a `--token` flag, and never via chat).
+  `vercel setup plugin` completed with all detected agents skipped
+  (Claude Code/Codex/OpenCode not detected in this Arena sandbox), so
+  the fallback was used: standalone skills `deploy-to-vercel` and
+  `vercel-cli-with-tokens` from `vercel-labs/agent-skills`, installed
+  globally in the sandbox and read before use. MCP section: this
+  client's supported route is the already-connected Arena Vercel
+  connector (read-only token observed earlier: creates denied), so no
+  extra MCP config file was written.
+- **Deploy:** with no credentials, `vercel deploy --temporary -y` from
+  `site/` produced a temporary production URL (60-minute expiry, claim
+  URL handed to the user in chat only). Verified live: homepage HTTP
+  200 and `/updates/latest.json` returns the manifest with
+  `access-control-allow-origin: *`. The app's manifest URL now points
+  there; after the owner claims it (or does a logged-in production
+  deploy), change `UPDATE_MANIFEST_URL` to the permanent domain.

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session } from "electron";
 import { join } from "node:path";
+import { registerRecordingHandlers } from "./recording";
 
 // Screen/window capture: the renderer calls getDisplayMedia(); Electron asks
 // this handler which source to grant. We remember the source the user picked
@@ -114,6 +115,7 @@ function installIpc(): void {
 app.whenReady().then(() => {
   installDisplayMediaHandler();
   installIpc();
+  registerRecordingHandlers();
   createWindow();
 
   app.on("activate", () => {

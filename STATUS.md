@@ -31,21 +31,40 @@
   The partial Setup.exe stub was deleted rather than shipped broken.
   Real installer builds move to GitHub Actions `windows-latest`
   (workflow written, not yet run — needs a GitHub repo).
-- **Updates site (T10 slice, files ready, NOT deployed):** `site/` +
-  `updates/latest.json` v0.1.0. Vercel connector token can read but
-  project creation was denied (`Access denied`); deployment is one
-  manual step by the user (see `docs/UPDATES_AR.md`). Until then the
-  in-app check button reports a fetch error honestly.
-- **Next: T2 hardening** (chunked-to-disk recording in Electron +
-  ffprobe test), then T3 Windows per-app audio test. Windows/CI gates in
-  Known problems.
+- **Updates site (T10 slice, DEPLOYED temporarily):** Vercel CLI
+  69.10.0 installed and authenticated-state checked (logged out in this
+  sandbox; `vercel whoami` -> "Logged out"). Plugin setup was skipped
+  (no Claude Code/Codex/OpenCode detected — Arena client unsupported);
+  fallback standalone skills `deploy-to-vercel` + `vercel-cli-with-tokens`
+  (vercel-labs/agent-skills) installed globally in this sandbox and read.
+  MCP: the client supported here is Arena itself, which already has the
+  Vercel connector enabled (read-only token: project creation was denied
+  earlier), so no extra MCP config was added.
+  Site deployed with `vercel deploy --temporary` from `site/`:
+  https://racing-tempest-4qyqmid.tmp.now (HTTP 200 verified, manifest
+  JSON verified). **It expires 60 minutes after deployment unless the
+  owner claims it** — the claim link was given to the user in chat and
+  deliberately NOT stored in this repo. After claiming (or after a
+  logged-in production deploy), update `UPDATE_MANIFEST_URL` in
+  `src/renderer/src/App.tsx` to the permanent domain. The in-app
+  "Check for updates" button was verified live against this URL
+  (shows "up to date (0.1.0)", CORS `*` confirmed).
+- **T2 slice done (2026-12-25):** Electron recording now streams
+  MediaRecorder chunks (1 s timeslice) over IPC into a sequential
+  `ChunkedFileWriter` + `fs.WriteStream` in the main process, after a
+  save dialog; write failures surface in the UI and keep the partial
+  file. Browser-preview path still downloads one in-memory WebM.
+  Remaining T2 gates: real Electron GUI recording + ffprobe/duration
+  and 30-minute memory tests (Windows/CI).
+- **Next: claim the Vercel deployment (user, within 60 min of deploy),
+  then T3 Windows per-app audio test.**
 
 ## Verification evidence (fresh runs, 2026-12-25)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | exit 0, no errors |
-| `npx vitest run` | 5 files, **30/30 tests pass** |
+| `npx vitest run` | 6 files, **35/35 tests pass** (incl. ChunkedFileWriter order/failure tests) |
 | `node scripts/test-phone-server.mjs` | **9/9 PASS** (health, page, wrong code, both auths, relay, ping/pong, second phone rejected) |
 | Playwright E2E (fake mic, phone page ↔ app) | **6/6 PASS** (WebRTC connected, audio arrives, gain/emotion controls) |
 | `npm run build` (electron-vite) | exit 0 — `out/main`, `out/preload`, `out/renderer` |
@@ -80,10 +99,14 @@
 8. **Avatar media persistence**: imported files live as object URLs for
    the session in this skeleton; copying into a project folder +
    profile JSON export/import is T4/T5 proper.
-9. **Updates**: site not deployed yet (Vercel token read-only), GitHub
-   repo not linked (`TODO_OWNER/TODO_REPO` in `package.json` publish
-   config), so electron-updater auto-install is wired but inactive.
-   Unsigned builds will trigger SmartScreen.
+9. **Updates**: site is on a TEMPORARY Vercel deployment
+   (racing-tempest-4qyqmid.tmp.now) that expires 60 minutes after
+   deployment unless claimed by the owner (claim link sent in chat,
+   not stored in repo). GitHub repo also not linked
+   (`TODO_OWNER/TODO_REPO` in `package.json`), so electron-updater
+   auto-install is wired but inactive. Unsigned builds trigger
+   SmartScreen. Permanent route: claim deployment or `vercel login`
+   + production deploy of `site/`, then update UPDATE_MANIFEST_URL.
 10. System Node in sandbox is 20 (portable Node 24.24.0 in /tmp used);
     `gh` missing + GitHub API rate-limited from this sandbox.
 
@@ -91,7 +114,7 @@
 
 - [x] T0 Setup + research (partial: Windows-only items pending)
 - [x] T1 Skeleton (+ Linux-side packaging attempt; Setup.exe pending Windows CI)
-- [ ] T2 Screen recording hardening (chunked disk writes, ffprobe tests)
+- [~] T2 Screen recording (chunked disk writes done in Electron; ffprobe/30-min tests pending Windows)
 - [ ] T3 Audio sources (Windows per-app WASAPI test)
 - [~] T4 Character engine (logic + import/preview done; persistence + OBS window pending)
 - [~] T5 Emotions + hotkeys (modes logic + UI done; global hook pending)
@@ -99,6 +122,6 @@
 - [~] T7 Voice effects (preset defs + chain stages done; pitch worklet + device tests pending)
 - [ ] T8 AI voice plugin (optional, after T7)
 - [~] T9 Design (first pass done; approval screenshots of every screen pending)
-- [~] T10 Updates + website (site files + CI workflow ready; deploy + repo link pending)
+- [~] T10 Updates + website (temporarily deployed + in-app check verified; claim/permanent deploy + GitHub repo link pending)
 - [ ] T11 veadotube mini link (optional)
 - [ ] T12 Final verification

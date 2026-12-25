@@ -17,10 +17,16 @@ import { PhoneSession, type PhoneControl } from "./phoneClient";
 // so the web tsconfig does not pull the Electron preload project in.
 interface DesktopSourceInfo { id: string; name: string; isScreen: boolean; thumbnailDataUrl: string }
 interface UpdaterCheckResult { status: "dev" | "available" | "latest" | "error"; version?: string | null; message?: string }
+interface RecordingStartResult { ok: boolean; error?: string }
+interface RecordingStopResult { bytesWritten: number; chunkCount: number; filePath: string }
 interface AvatarStudioApi {
   getSources: () => Promise<DesktopSourceInfo[]>;
   setNextSource: (sourceId: string) => Promise<boolean>;
   checkForUpdates: () => Promise<UpdaterCheckResult>;
+  chooseRecordingPath: (defaultName: string) => Promise<string | null>;
+  startRecordingFile: (filePath: string) => Promise<RecordingStartResult>;
+  appendRecordingChunk: (chunk: ArrayBuffer) => Promise<boolean>;
+  stopRecordingFile: () => Promise<RecordingStopResult | null>;
 }
 
 declare global {
@@ -33,7 +39,9 @@ declare global {
 const APP_VERSION = "0.1.0";
 // Static updates site (Vercel). Artifacts themselves live on GitHub Releases;
 // this manifest is what the in-app "Check for updates" button reads first.
-const UPDATE_MANIFEST_URL = "https://avatar-studio-updates.vercel.app/updates/latest.json";
+// NOTE: currently a temporary Vercel deployment — after the owner claims it
+// (or deploys the site permanently), point this at the permanent domain.
+const UPDATE_MANIFEST_URL = "https://racing-tempest-4qyqmid.tmp.now/updates/latest.json";
 
 type Tab = "record" | "character" | "audio" | "phone" | "settings";
 type Lang = "ar" | "en";
@@ -114,6 +122,7 @@ export default function App() {
   const [cropEnabled, setCropEnabled] = useState(false);
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 70, h: 70 });
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [savedInfo, setSavedInfo] = useState<string | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -123,9 +132,12 @@ export default function App() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingRef = useRef(false);
   recordingRef.current = recording;
-  const startRecordingRef = useRef<(() => void) | null>(null);
-  const stopRecordingRef = useRef<(() => void) | null>(null);
+  const startRecordingRef = useRef<(() => Promise<void> | void) | null>(null);
+  const stopRecordingRef = useRef<(() => Promise<void> | void) | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const chunkChainRef = useRef<Promise<void>>(Promise.resolve());
+  const recordingFilePathRef = useRef<string | null>(null);
+  const recordingWriteFailedRef = useRef(false);
   const rafRef = useRef<number>(0);
   const frameRef = useRef(0);
 
@@ -386,9 +398,34 @@ export default function App() {
     return candidates.find((c) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(c)) ?? "";
   };
 
-  const startRecording = () => {
+  const startRecording = async () => {
     const canvas = canvasRef.current;
     if (!canvas || !screenStream) return;
+    setRecordError(null);
+    setSavedInfo(null);
+
+    // Electron: stream chunks straight to the chosen file on disk as they
+    // arrive (once per second), so long recordings stay flat in memory.
+    // Browser preview (no Electron bridge): fall back to one in-memory
+    // Blob that downloads at the end — fine for short tests only.
+    let filePath: string | null = null;
+    if (window.api) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      filePath = await window.api.chooseRecordingPath(`avatar-studio-${stamp}.webm`);
+      if (!filePath) {
+        setRecordError("اتلغى اختيار مكان حفظ التسجيل — التسجيل ما بدأش.");
+        return;
+      }
+      const started = await window.api.startRecordingFile(filePath);
+      if (!started.ok) {
+        setRecordError(`مش قادر أفتح ملف الحفظ: ${started.error ?? ""}`);
+        return;
+      }
+    }
+    recordingFilePathRef.current = filePath;
+    recordingWriteFailedRef.current = false;
+    chunkChainRef.current = Promise.resolve();
+
     const canvasStream = canvas.captureStream(fps);
     const audioStream = engineRef.current?.getOutputStream();
     const combined = new MediaStream([
@@ -399,9 +436,49 @@ export default function App() {
     const recorder = new MediaRecorder(combined, mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined);
     chunksRef.current = [];
     recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunksRef.current.push(e.data);
+      if (e.data.size <= 0) return;
+      const api = window.api;
+      if (recordingFilePathRef.current && api) {
+        chunkChainRef.current = chunkChainRef.current.then(async () => {
+          if (recordingWriteFailedRef.current) return;
+          try {
+            await api.appendRecordingChunk(await e.data.arrayBuffer());
+          } catch (err) {
+            recordingWriteFailedRef.current = true;
+            setRecordError(
+              `فشل الكتابة على الهارد أثناء التسجيل: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        });
+      } else {
+        chunksRef.current.push(e.data);
+      }
     };
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
+      const path = recordingFilePathRef.current;
+      const api = window.api;
+      if (path && api) {
+        try {
+          await chunkChainRef.current;
+          const stats = await api.stopRecordingFile();
+          if (stats) {
+            setSavedInfo(
+              `اتسجل على الهارد: ${stats.filePath} (${(stats.bytesWritten / 1048576).toFixed(1)} MB · ${stats.chunkCount} مقطع/ثانية)`,
+            );
+          }
+          if (recordingWriteFailedRef.current) {
+            setRecordError("التسجيل توقف عن الكتابة بسبب خطأ أعلاه — الجزء المكتوب حتى الخطأ محفوظ في المسار المعروض.");
+          }
+        } catch (err) {
+          setRecordError(
+            `مشكلة في إنهاء ملف التسجيل (${err instanceof Error ? err.message : String(err)}) — المسار: ${path}`,
+          );
+          try { await api.stopRecordingFile(); } catch { /* already closed/failed */ }
+        } finally {
+          recordingFilePathRef.current = null;
+        }
+        return;
+      }
       const blob = new Blob(chunksRef.current, { type: mime || "video/webm" });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
@@ -625,8 +702,8 @@ export default function App() {
             {!window.api && (
               <div className="notice notice-info" style={{ marginBottom: 16 }}>
                 {lang === "ar"
-                  ? "دي نسخة المتصفح التجريبية: اختيار الشاشة هيكون من منتقي المتصفح نفسه، وحفظ التسجيل ملف WebM (كتابة أجزاء على القرص أثناء التسجيل تيجي في مرحلة T2 داخل Electron)."
-                  : "This is the browser preview: the browser's own picker chooses the source, and the file is WebM (chunked-to-disk saving comes in T2 inside Electron)."}
+                  ? "دي نسخة المتصفح التجريبية: اختيار الشاشة هيكون من منتقي المتصفح نفسه، والتسجيل بيتحفظ كملف WebM في الذاكرة وينزل آخر التسجيل. في نسخة Electron التسجيل بيتكتب على الهارد أول بأول أثناء التسجيل."
+                  : "This is the browser preview: the browser's own picker chooses the source, and recording is one in-memory WebM downloaded at the end. In the Electron app, recording streams to disk chunk by chunk."}
               </div>
             )}
 
@@ -701,7 +778,7 @@ export default function App() {
 
             <div className="row" style={{ marginTop: 16 }}>
               {!recording ? (
-                <button className="btn btn-record" onClick={startRecording} disabled={!screenStream}>
+                <button className="btn btn-record" onClick={() => void startRecording()} disabled={!screenStream}>
                   ⏺ {lang === "ar" ? "ابدأ التسجيل" : "Start recording"}
                 </button>
               ) : (
@@ -719,6 +796,7 @@ export default function App() {
               </span>
             </div>
 
+            {savedInfo && <div className="notice notice-ok" style={{ marginTop: 12 }}>✓ {savedInfo}</div>}
             <video ref={screenVideoRef} className="hidden-media" muted playsInline />
           </section>
         )}
