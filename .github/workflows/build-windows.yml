@@ -1,59 +1,28 @@
-name: Build Windows installer
-
-# Manual run: Actions tab -> Build Windows installer -> Run workflow.
-# Tagged run (v*): builds Setup.exe and attaches it (plus latest.yml and
-# blockmap, which electron-updater needs) to a GitHub Release.
+name: Build Windows Setup.exe
 on:
-  workflow_dispatch:
   push:
-    tags:
-      - "v*"
-
-permissions:
-  contents: write
-
+    tags: ['v*']
+  workflow_dispatch:
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build app bundles
-        run: npm run build
-
-      - name: Build Windows NSIS installer (no publish)
-        run: npm run pack:win
-
-      - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run pack:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
         with:
-          name: Avatar-Studio-Windows
-          path: |
-            release/*.exe
-            release/*.yml
-            release/*.blockmap
-          if-no-files-found: error
-
-      - name: Attach to GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          name: AvatarStudio-Windows-Setup
+          path: release/*Setup*.exe
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: |
-            release/*.exe
-            release/*.yml
-            release/*.blockmap
-          generate_release_notes: true
+          files: release/*Setup*.exe

@@ -48,7 +48,7 @@ const APP_VERSION = "0.2.0";
 const UPDATE_MANIFEST_URL = "https://brisk-flurry-gu67w1m.tmp.now/updates/latest.json";
 // Public phone-control website (Vercel). The phone page served from here
 // uses internet mode (PeerJS broker + WebRTC) instead of the LAN server.
-const PHONE_SITE_URL = "https://agile-nova-vo3fdac.tmp.now";
+const PHONE_SITE_URL = "https://swift-neon-11fvam8.tmp.now";
 
 type Tab = "record" | "character" | "audio" | "phone" | "settings";
 type Lang = "ar" | "en";

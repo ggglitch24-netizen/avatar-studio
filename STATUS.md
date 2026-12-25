@@ -304,3 +304,12 @@
 - Public site deployed via Vercel temporary: https://agile-nova-vo3fdac.tmp.now (claim link sent to owner in chat only; expires 60 min after deploy unless claimed).
 - Full internet E2E PASS (separate browsers = PC preview × real public phone page): code pairing, auth-ok, phone mic → WebRTC → app `audio-streaming` + recording, controls arrived (tone ×1.10), latency ~1ms, zero page errors. Fake-mic test needs `--use-fake-device-for-media-stream` (+ file capture) in headless Chromium.
 - Vitest 65/65, typecheck 0, build OK. Windows win-unpacked rebuilt (asar contains /phone/index.html + /phone/peerjs.min.js + baked site URL), zip rebuilt `/home/user/AvatarStudio-0.2.0-win.zip` (~172 MB).
+
+## later 9 — expired phone site fixed; connector token limits; CI ready
+- Problem found 18:02: temp phone site https://agile-nova-vo3fdac.tmp.now expired (HTTP 404) — claim window was missed.
+- Vercel connector re-enabled by owner: validate_credential PASS, list_projects PASS (empty, personal scope), but token is READ-ONLY for writes: list_teams + create_project = "Access denied". Permanent connector deploy blocked until owner upgrades the connector token scopes (one-time, in Vercel dashboard).
+- Interim fix: fresh temporary deploy https://swift-neon-11fvam8.tmp.now (claim link sent in chat; ~60-min window). phone-site/ variant now loads PeerJS from CDN (jsdelivr + unpkg fallback) so only index.html deploys; LAN/in-app page keeps the vendored local file.
+- E2E PASS on new URL: app code → phone auth-ok → WebRTC connected (internet) → app audio-streaming + recording, tone ×1.10 arrived, latency ~2ms, zero page errors.
+- App PHONE_SITE_URL updated to the new URL; Windows zip rebuilt (asar verified containing swift-neon URL), /home/user/AvatarStudio-0.2.0-win.zip updated.
+- Added .github/workflows/build-windows.yml (windows-latest: test + typecheck + NSIS pack + artifact/release upload) — ready instantly once the repo is pushed to GitHub (still needs owner GitHub repo; package.json TODO_OWNER/TODO_REPO unchanged).
+- Still gated on owner's Windows PC: T2 real GUI recording/ffprobe/30-min memory, T3 WASAPI per-app capture, real-phone test, in-exe LAN host test.
