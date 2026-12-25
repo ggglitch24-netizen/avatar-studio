@@ -46,6 +46,9 @@ const APP_VERSION = "0.2.0";
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
 // (or deploys the site permanently), point this at the permanent domain.
 const UPDATE_MANIFEST_URL = "https://brisk-flurry-gu67w1m.tmp.now/updates/latest.json";
+// Public phone-control website (Vercel). The phone page served from here
+// uses internet mode (PeerJS broker + WebRTC) instead of the LAN server.
+const PHONE_SITE_URL = "https://agile-nova-vo3fdac.tmp.now";
 
 type Tab = "record" | "character" | "audio" | "phone" | "settings";
 type Lang = "ar" | "en";
@@ -173,6 +176,8 @@ export default function App() {
   const [phoneLatency, setPhoneLatency] = useState<number | null>(null);
   const [hostState, setHostState] = useState<PhoneHostState | null>(null);
   const [hostBusy, setHostBusy] = useState(false);
+  const [netCode, setNetCode] = useState("");
+  const [netQr, setNetQr] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [phoneStreamActive, setPhoneStreamActive] = useState(false);
   const [lastPhoneControl, setLastPhoneControl] = useState<string>("—");
@@ -627,7 +632,7 @@ export default function App() {
   };
 
   // ---- phone actions ------------------------------------------------------------
-  const connectPhone = () => {
+  const ensurePhoneSession = () => {
     if (!phoneSessionRef.current) {
       phoneSessionRef.current = new PhoneSession({
         onStream: (stream) => {
@@ -640,7 +645,20 @@ export default function App() {
         onLatency: setPhoneLatency,
       });
     }
-    phoneSessionRef.current.connect(phoneUrl, phoneCode);
+    return phoneSessionRef.current;
+  };
+
+  const connectPhone = () => {
+    ensurePhoneSession().connect(phoneUrl, phoneCode);
+  };
+
+  const startInternetSession = async () => {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const raw = Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+    const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+    setNetCode(code);
+    ensurePhoneSession().connectInternet(code);
+    try { setNetQr(await QRCode.toDataURL(PHONE_SITE_URL, { width: 512, margin: 2 })); } catch { setNetQr(null); }
   };
 
   const refreshHostStatus = async () => {
@@ -1130,6 +1148,27 @@ export default function App() {
                   <p className="small">{lang === "ar" ? "شغّل الـ QR وكود الاقتران من هنا مباشرة — من غير Node ولا أوامر." : "Start the QR + pairing code right here — no Node or commands needed."}</p>
                   {hostState?.error && <div className="notice notice-err" style={{ marginBottom: 12 }}>{hostState.error}</div>}
                   <button className="btn btn-primary" disabled={hostBusy} onClick={() => void startHostedServer()}>{lang === "ar" ? "تشغيل سيرفر الموبايل" : "Start phone server"}</button>
+                </div>
+              )}
+            </div>
+
+            <div className="card">
+              <h2 style={{ marginTop: 0 }}>{lang === "ar" ? "من الإنترنت (من أي مكان)" : "From the internet (anywhere)"}</h2>
+              <p className="small">{lang === "ar" ? "افتح موقع الموبايل من التليفون (لينك ثابت على النت)، واكتب كود الجلسة اللي هيظهر هنا بعد ما تبدأ الجلسة. الصوت بيعدّي مباشرة بين التليفون والكمبيوتر (WebRTC) والإشارات عبر سيرفر PeerJS عام." : "Open the phone website on your phone (a fixed internet link), then enter the session code shown here after you start a session. Audio flows directly between phone and PC (WebRTC); signaling rides the public PeerJS broker."}</p>
+              <div className="row">
+                <button className="btn btn-primary" onClick={() => void startInternetSession()}>{lang === "ar" ? "بدء جلسة إنترنت" : "Start internet session"}</button>
+                <span className="mono small">{PHONE_SITE_URL}</span>
+              </div>
+              {netCode && (
+                <div style={{ marginTop: 14 }}>
+                  <div className="row">
+                    {netQr && <img className="qr" src={netQr} alt="QR" />}
+                    <div className="grow">
+                      <p className="small">{lang === "ar" ? "امسح الـ QR بالموبايل وافتح الصفحة، بعدين اكتب كود الجلسة ده فيها ودوس اتصال:" : "Scan the QR with your phone to open the page, then enter this session code and connect:"}</p>
+                      <p className="mono" style={{ fontSize: 26, fontWeight: 800 }}>{netCode}</p>
+                      <p className="small">{lang === "ar" ? "كل جلسة ليها كود جديد، وهو اللي بيأمّن الربط — ما تشاركهوش مع حد." : "Every session gets a fresh code, and it secures the link — don't share it."}</p>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

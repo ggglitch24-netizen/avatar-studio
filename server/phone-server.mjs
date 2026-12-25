@@ -70,6 +70,17 @@ async function handleRequest(req, res) {
     res.end(JSON.stringify({ ok: true, phoneConnected: gate.has("phone"), pcConnected: gate.has("pc") }));
     return;
   }
+  if (url.pathname === "/peerjs.min.js") {
+    try {
+      const js = await readFile(join(here, "..", "phone", "peerjs.min.js"), "utf8");
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      res.end(js);
+    } catch {
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("peerjs.min.js missing");
+    }
+    return;
+  }
   if (url.pathname === "/" || url.pathname === "/phone") {
     try {
       const html = await readFile(phonePagePath, "utf8");

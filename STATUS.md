@@ -296,3 +296,11 @@
 - Deliverable: /home/user/AvatarStudio-0.2.0-win.zip rebuilt (same version
   number, new contents incl. hosting + new updates URL). Next: T3 Windows
   gates (per-app WASAPI, real recording); GitHub link for Setup.exe CI.
+
+## later 8 — PeerJS internet mode (public phone site)
+- Owner asked for a public internet website to pair phone↔app and control/mic audio from the phone (not LAN-only).
+- App: `PhoneSession.connectInternet(code)` registers PeerJS id `avs-pc-<code>`, requires matching `auth` code, answers calls with a silent stream; controls reuse parsePhoneControl. Phone tab gained "من الإنترنت (من أي مكان)" card: Start internet session → fresh 8-char code + QR to the public site.
+- Phone page (`phone/index.html`): auto-detects internet mode (hostname not localhost/IP) → PeerJS cloud broker + WebRTC media; LAN WebSocket mode unchanged. `peerjs.min.js` vendored (1.5.5), builder files `phone/*`, LAN server also serves `/peerjs.min.js`.
+- Public site deployed via Vercel temporary: https://agile-nova-vo3fdac.tmp.now (claim link sent to owner in chat only; expires 60 min after deploy unless claimed).
+- Full internet E2E PASS (separate browsers = PC preview × real public phone page): code pairing, auth-ok, phone mic → WebRTC → app `audio-streaming` + recording, controls arrived (tone ×1.10), latency ~1ms, zero page errors. Fake-mic test needs `--use-fake-device-for-media-stream` (+ file capture) in headless Chromium.
+- Vitest 65/65, typecheck 0, build OK. Windows win-unpacked rebuilt (asar contains /phone/index.html + /phone/peerjs.min.js + baked site URL), zip rebuilt `/home/user/AvatarStudio-0.2.0-win.zip` (~172 MB).

@@ -90,6 +90,7 @@
   .warn { background:rgba(245,165,36,.13); border:1px solid rgba(245,165,36,.55); border-radius:14px; padding:12px; line-height:1.8; font-size:13px; margin-bottom:14px; }
   .hidden { display:none; }
 </style>
+<script src="peerjs.min.js"></script>
 </head>
 <body>
   <h1>🎙 مايك الموبايل</h1>
@@ -99,7 +100,7 @@
 
   <div class="card">
     <label class="field">كود الاقتران (من تيرمينال الكمبيوتر)
-      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />
+      <input id="code" type="text" autocomplete="one-time-code" placeholder="الكود من البرنامج" />
     </label>
     <div class="row">
       <button id="connectBtn" class="btn primary" type="button">اتصال بالكمبيوتر</button>
@@ -189,12 +190,24 @@ let toneMult = 1;      // النبرة: 0.4 (أدفأ) .. 2.5 (أوضح)
 let pitchMult = 1;     // درجة الصوت: 0.5 .. 2 (نسبة إجمالية فوق البريست)
 const SEMITONE = Math.pow(2, 1 / 12);
 const pendingCandidates = [];
+// Internet mode: page served from a public host (Vercel) instead of the
+// PC's local server — signaling then rides the PeerJS cloud broker and
+// media flows peer-to-peer over WebRTC.
+const INTERNET_MODE = !["localhost", "127.0.0.1"].includes(location.hostname) && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname);
+let peer = null;
+let peerConn = null;
+let peerCall = null;
+let currentCode = "";
 
 function setStatus(text, mode) {
   $("status").textContent = text;
   $("dot").className = "dot" + (mode === "on" ? " on" : mode === "err" ? " err" : "");
 }
 function send(obj) {
+  if (INTERNET_MODE) {
+    if (peerConn && peerConn.open) { try { peerConn.send(obj); } catch {} }
+    return;
+  }
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
 function sendControl(control) { send(Object.assign({ type: "control" }, control)); }
@@ -243,15 +256,21 @@ async function startMic() {
   }
   requestAnimationFrame(meterLoop);
 
-  pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
-  pc.onicecandidate = (e) => { if (e.candidate) send({ type: "candidate", candidate: e.candidate.toJSON() }); };
-  pc.onconnectionstatechange = () => {
-    setStatus(`WebRTC: ${pc.connectionState}`, pc.connectionState === "connected" ? "on" : pc.connectionState === "failed" ? "err" : "");
-  };
-  for (const track of micStream.getTracks()) pc.addTrack(track, micStream);
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  send({ type: "offer", sdp: pc.localDescription.sdp });
+  if (INTERNET_MODE) {
+    peerCall = peer.call("avs-pc-" + currentCode, micStream);
+    peerCall.on("stream", () => setStatus("WebRTC: connected (internet)", "on"));
+    peerCall.on("error", (e) => setStatus(`WebRTC: ${e.type || e}`, "err"));
+  } else {
+    pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    pc.onicecandidate = (e) => { if (e.candidate) send({ type: "candidate", candidate: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      setStatus(`WebRTC: ${pc.connectionState}`, pc.connectionState === "connected" ? "on" : pc.connectionState === "failed" ? "err" : "");
+    };
+    for (const track of micStream.getTracks()) pc.addTrack(track, micStream);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    send({ type: "offer", sdp: pc.localDescription.sdp });
+  }
   $("micBtn").textContent = "⏹ إيقاف المايك";
   $("muteBtn").disabled = false;
   $("recordBtn").disabled = false;
@@ -270,6 +289,7 @@ async function stopMic() {
   monitorNode = null;
   try { pc?.close(); } catch {}
   pc = null;
+  if (INTERNET_MODE) { try { peerCall?.close(); } catch {} try { peer?.destroy(); } catch {} peerCall = null; peer = null; peerConn = null; }
   $("micBtn").textContent = "تشغيل المايك";
   $("muteBtn").disabled = true;
   $("recordBtn").disabled = true;
@@ -278,9 +298,56 @@ async function stopMic() {
   sendControl({ action: "mute", value: true });
 }
 
+function handleIncomingControl(msg) {
+  if (msg.type === "control" && msg.action === "emotion") {
+    $("emotionNote").textContent = `الكمبيوتر اختار: ${msg.stateId}`;
+    document.querySelectorAll(".emotion").forEach((b) => b.classList.toggle("selected", b.dataset.id === msg.stateId));
+  }
+}
+
+function onPeerData(raw) {
+  let msg = raw;
+  if (typeof raw === "string") { try { msg = JSON.parse(raw); } catch { return; } }
+  if (!msg || typeof msg !== "object") return;
+  if (msg.type === "auth-ok") {
+    setStatus("متصل بالكمبيوتر — شغّل المايك", "on");
+    $("micBtn").disabled = false;
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => send({ type: "ping", ts: Date.now() }), 3000);
+    return;
+  }
+  if (msg.type === "auth-error") { setStatus(`رفض الاتصال: ${msg.error}`, "err"); return; }
+  if (msg.type === "pong") { $("latency").textContent = ` · تأخير ${Math.max(0, Date.now() - msg.ts)}ms`; return; }
+  if (msg.type === "ping") { send({ type: "pong", ts: msg.ts }); return; }
+  if (msg.type === "control") { handleIncomingControl(msg); }
+}
+
+function connectPeerJs(codeRaw) {
+  const code = codeRaw.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!code) { setStatus("اكتب كود الجلسة الأول", "err"); return; }
+  if (!window.Peer) { setStatus("تعذر تحميل مكتبة الاتصال — حدّث الصفحة", "err"); return; }
+  currentCode = code;
+  try { peer?.destroy(); } catch {}
+  peer = new Peer();
+  setStatus("بيتصل بسيرفر الربط…");
+  peer.on("open", () => {
+    peerConn = peer.connect("avs-pc-" + code, { reliable: true });
+    peerConn.on("open", () => {
+      peerConn.send({ type: "auth", code });
+      setStatus("بيستنى تأكيد الكمبيوتر…");
+    });
+    peerConn.on("data", onPeerData);
+    peerConn.on("close", () => setStatus("انقطع الاتصال"));
+    peerConn.on("error", (e) => setStatus(`خطأ اتصال: ${e.type || e}`, "err"));
+  });
+  peer.on("error", (e) => setStatus(`خطأ اتصال: ${e.type || e}`, "err"));
+  peer.on("disconnected", () => { try { peer.reconnect(); } catch {} });
+}
+
 $("connectBtn").addEventListener("click", () => {
   const code = $("code").value.trim();
   if (!code) { setStatus("اكتب كود الاقتران الأول", "err"); return; }
+  if (INTERNET_MODE) { connectPeerJs(code); return; }
   ws?.close();
   ws = new WebSocket(wsUrl());
   setStatus("بيتصل…");
@@ -302,11 +369,7 @@ $("connectBtn").addEventListener("click", () => {
     }
     if (msg.type === "auth-error") { setStatus(`رفض الاتصال: ${msg.error}`, "err"); return; }
     if (msg.type === "pong") { $("latency").textContent = ` · تأخير ${Math.max(0, Date.now() - msg.ts)}ms`; return; }
-    if (msg.type === "control" && msg.action === "emotion") {
-      $("emotionNote").textContent = `الكمبيوتر اختار: ${msg.stateId}`;
-      document.querySelectorAll(".emotion").forEach((b) => b.classList.toggle("selected", b.dataset.id === msg.stateId));
-      return;
-    }
+    if (msg.type === "control") { handleIncomingControl(msg); return; }
     if (msg.type === "answer") {
       await pc.setRemoteDescription({ type: "answer", sdp: msg.sdp });
       for (const c of pendingCandidates.splice(0)) { try { await pc.addIceCandidate(c); } catch {} }
