@@ -256,3 +256,21 @@
   in his screenshot) still read the OLD claimed site (manifest 0.1.0). To
   make updates appear there he must deploy once from his own logged-in PC
   (`vercel link` → racing-tempest, `vercel deploy --prod`).
+
+## Update 2026-12-25 (later 6): both sites claimed+live; full phone-loop E2E PASS
+- Owner claimed the new temporary deployment. Both Vercel sites verified
+  live (HTTP 200): new https://brisk-flurry-gu67w1m.tmp.now/ (+ /updates/
+  latest.json = 0.2.0) and old https://racing-tempest-4qyqmid.tmp.now/
+  (+ latest.json = 0.1.0, still serving pre-rebuild installs).
+- FULL phone->PC loop E2E (Playwright, two pages, real signaling server):
+  PC app preview connects as PC, phone page pairs, WebRTC audio connects,
+  then every phone control arrives at the PC with the right value:
+  pitchUp -> pitch=×1.06, toneUp -> tone=×1.10, volUp -> gain=1.10,
+  preset child -> preset=child, emotion angry -> emotion=angry,
+  mute -> mute=true. 9/9 checks, zero page errors. This closes the
+  "full phone-loop E2E pending" gap from the 0.2.0 update.
+  Screenshots: shots/phone-loop-pc.png, shots/phone-loop-phone.png.
+- Next (owner-approved direction): host the phone server INSIDE the
+  Electron app (Phone tab start/stop + QR + code) so no external Node /
+  `npm run phone` is needed on the user's PC. Standalone server stays
+  for development. Electron-side hosting needs a manual Windows check.
