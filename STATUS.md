@@ -125,3 +125,23 @@
 - [~] T10 Updates + website (temporarily deployed + in-app check verified; claim/permanent deploy + GitHub repo link pending)
 - [ ] T11 veadotube mini link (optional)
 - [ ] T12 Final verification
+
+## Update 2026-12-25 (later): runnable Windows build + sites verified live
+- Site verified live again: https://racing-tempest-4qyqmid.tmp.now/ HTTP 200;
+  /updates/latest.json returns the v0.1.0 manifest (CORS *). Claim status could
+  not be verified from the sandbox (Arena Vercel connector account differs from
+  the claiming account; its list_projects is empty). Owner reminded in chat: if
+  unclaimed, the temporary URL expires 60 min after deploy.
+- Windows build: `npx electron-builder --win dir` -> release/win-unpacked
+  (375 MB; "Avatar Studio.exe" PE32+ x86-64; resources/app.asar 17.7 MB with
+  1560 files, verified with @electron/asar listPackage). One builder worker
+  printed "Killed" during the duplicate-dependency scan, but all outputs were
+  verified complete afterwards.
+- Owner download: /home/user/AvatarStudio-0.1.0-win.zip (154 MB) — extract and
+  run "Avatar Studio.exe" (keep the whole folder together). NSIS Setup.exe
+  still needs Windows/CI (no Wine here); the site download button intentionally
+  stays "coming soon" until GitHub Releases is linked.
+- Re-verified this turn: Vitest 6 files / 35 tests pass.
+- Next: T2 Windows gates (real Electron GUI recording + ffprobe duration/
+  resolution + 30-min memory), then T3 WASAPI per-app audio. GitHub repo link
+  still pending (TODO_OWNER/TODO_REPO) — blocks CI Setup.exe and GitHub Pages.
