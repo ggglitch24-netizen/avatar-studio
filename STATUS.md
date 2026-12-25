@@ -115,7 +115,7 @@
 - [x] T0 Setup + research (partial: Windows-only items pending)
 - [x] T1 Skeleton (+ Linux-side packaging attempt; Setup.exe pending Windows CI)
 - [~] T2 Screen recording (chunked disk writes done in Electron; ffprobe/30-min tests pending Windows)
-- [ ] T3 Audio sources (Windows per-app WASAPI test)
+- [~] T3 Audio sources (meter + mic-list logic done/tested; UI wiring + Windows WASAPI test pending)
 - [~] T4 Character engine (logic + import/preview done; persistence + OBS window pending)
 - [~] T5 Emotions + hotkeys (modes logic + UI done; global hook pending)
 - [~] T6 Phone mic (server + page + WebRTC/carried controls done; in-app hosting + real-phone test pending)
@@ -145,3 +145,27 @@
 - Next: T2 Windows gates (real Electron GUI recording + ffprobe duration/
   resolution + 30-min memory), then T3 WASAPI per-app audio. GitHub repo link
   still pending (TODO_OWNER/TODO_REPO) — blocks CI Setup.exe and GitHub Pages.
+
+## Update 2026-12-25 (later 2): T2 real-disk evidence + T3 logic layer started
+- T2 strengthened: tests/recordingFileFs.test.ts runs ChunkedFileWriter
+  against a REAL fs.WriteStream — 300 uneven chunks (1..8192 bytes,
+  concurrent writes, empty chunks interspersed) land byte-exact and in
+  order; a mid-stream destroy (simulated disk full) is sticky while
+  earlier bytes remain intact on disk. Root-cause note: the first run
+  hung because the TEST sink had no stream 'error' listener — destroy(err)
+  then throws as an unhandled 'error' event (verified by a Node probe;
+  with a listener the write callback fires ERR_STREAM_DESTROYED). Fixed
+  the test sink to the production pattern (capture stream errors +
+  destroyed pre-check). Production sink in src/main/recording.ts already
+  captures stream errors.
+- T3 started (logic layer, shared + tested):
+  - src/shared/audioMeter.ts — computeLevel (peak/RMS/clipped@0.999),
+    dbfs(), MeterBallistics (attack ~30 ms / release ~250 ms one-pole).
+  - src/shared/audioSources.ts — listMicrophones(): audioinput filter,
+    deviceId dedupe (empty deviceId placeholders kept separate),
+    trimmed labels with generated fallback.
+- Verification this turn: Vitest 9 files / 55 tests pass; phone-server
+  integration PASS; typecheck exit 0. Site re-checked HTTP 200.
+- Still Windows-gated: T2 GUI recording + ffprobe + 30-min memory gates;
+  T3 WASAPI per-app capture + FFT isolation test. Next sandbox step:
+  wire meter + mic list into the Audio tab UI.
