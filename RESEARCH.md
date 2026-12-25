@@ -196,3 +196,23 @@ configured shortcuts; never log/store/send keystrokes).
   `access-control-allow-origin: *`. The app's manifest URL now points
   there; after the owner claims it (or does a logged-in production
   deploy), change `UPDATE_MANIFEST_URL` to the permanent domain.
+
+## 8. SoundTouch pitch + meter-loop finding (2026-12-25)
+
+- **@soundtouchjs/audio-worklet 2.1.1 (MPL-2.0):** `SoundTouchNode.register(ctx,
+  processorUrl)` once per AudioContext; node params `pitch` / `playbackRate` /
+  `pitchSemitones` are AudioParams. For a live stream keep
+  `playbackRate = 1` so `pitch` applies directly. Vite:
+  `import url from '@soundtouchjs/audio-worklet/processor?url'` emits a
+  separate 72.9 kB asset that electron-builder packs into the asar.
+  FFT check (220 Hz sine → node → analyser peak bin): ×1.0 → 220.7 Hz,
+  ×1.5 → 328.4 Hz, ×0.75 → 166.9 Hz.
+- **Meter/gate bug (fixed):** the level read + speech gate lived inside the
+  preview draw effect (`if (!screenStream) return;` and a `videoWidth > 0`
+  guard), so the Audio-tab meter stayed at 0 and avatar talking never fired
+  until a screen preview ran. Split into an always-on level/gate rAF loop
+  (refs only); the draw loop now only composites.
+- **Headless fake-mic notes:** the builtin fake device is mostly silence;
+  `--use-file-for-fake-audio-capture` with a 44.1 kHz wav works (a 48 kHz
+  wav gave `NotSupportedError` in this Chromium build). With NS+EC on, a
+  pure sine is attenuated ~3× at the source, but the meter still reads ~10%.

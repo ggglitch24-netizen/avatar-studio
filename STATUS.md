@@ -115,13 +115,13 @@
 - [x] T0 Setup + research (partial: Windows-only items pending)
 - [x] T1 Skeleton (+ Linux-side packaging attempt; Setup.exe pending Windows CI)
 - [~] T2 Screen recording (chunked disk writes done in Electron; ffprobe/30-min tests pending Windows)
-- [~] T3 Audio sources (meter + mic-list logic done/tested; UI wiring + Windows WASAPI test pending)
+- [~] T3 Audio sources (meter/gate loop bug fixed + logic done/tested; Windows WASAPI per-app test pending)
 - [~] T4 Character engine (logic + import/preview done; persistence + OBS window pending)
 - [~] T5 Emotions + hotkeys (modes logic + UI done; global hook pending)
 - [~] T6 Phone mic (server + page + WebRTC/carried controls done; in-app hosting + real-phone test pending)
-- [~] T7 Voice effects (preset defs + chain stages done; pitch worklet + device tests pending)
+- [~] T7 Voice effects (native chain + SoundTouch pitch done, FFT-verified; formant + offline WAV/device tests pending)
 - [ ] T8 AI voice plugin (optional, after T7)
-- [~] T9 Design (first pass done; approval screenshots of every screen pending)
+- [~] T9 Design (glossy glass pass done: app + phone page, screenshots in shots/; final all-screens approval pending)
 - [~] T10 Updates + website (temporarily deployed + in-app check verified; claim/permanent deploy + GitHub repo link pending)
 - [ ] T11 veadotube mini link (optional)
 - [ ] T12 Final verification
@@ -169,3 +169,47 @@
 - Still Windows-gated: T2 GUI recording + ffprobe + 30-min memory gates;
   T3 WASAPI per-app capture + FFT isolation test. Next sandbox step:
   wire meter + mic list into the Audio tab UI.
+
+## Update 2026-12-25 (later 3): 0.2.0 glossy UI + phone voice controls + real pitch
+- Version bumped 0.1.0 -> 0.2.0 (package.json + APP_VERSION + site manifest
+  file locally; the LIVE manifest on the temporary site still says 0.1.0
+  until the next deploy — disclosed to the owner).
+- Glossy glass redesign: src/renderer/src/styles.css (translucent blurred
+  panels, gradient glossy buttons, glowing nav + gradient brand) and
+  phone/index.html (big touch steppers, glossy preset grid). Screenshots:
+  shots/app-record-glossy.png, shots/app-audio-glossy.png,
+  shots/app-audio-meter-live.png, shots/phone-glossy.png (in /home/user/shots/).
+- Phone page controls (all send control messages to the PC, applied live):
+  volume slider + +/− steppers, pitch (درجة الصوت) ± semitone steppers
+  ×0.5..2, tone (النبرة) ± steppers ×0.4..2.5, 7 preset buttons (بدل القائمة),
+  mute/record/noise/monitor/emotions unchanged. On PC: gain existing,
+  tone -> lowpass multiplier, pitch -> SoundTouch worklet on top of the
+  preset ratio (preset change resets manual pitch multiplier to ×1).
+- Real pitch: @soundtouchjs/audio-worklet@2.1.1 (MPL-2.0) in audioEngine —
+  registered once per AudioContext via Vite ?url asset; node inserted into
+  the graph only when effective ratio != 1. FFT-verified in Chromium:
+  220 Hz sine -> 220.7 Hz @×1.0, 328.4 Hz @×1.5, 166.9 Hz @×0.75. In-app
+  child-preset apply runs with zero console/page errors; packaged asset
+  verified in app.asar (out/renderer/assets/soundtouch-processor-*.js).
+  Packaged-Electron worklet load still needs a manual Windows GUI check.
+- BUG FIXED (real): the audio meter + speech gate never updated unless a
+  screen preview was running (level read was inside the preview-only draw
+  effect: `if (!screenStream) return` + videoWidth guard). Split into an
+  always-on level/gate rAF loop; composite draw loop otherwise unchanged.
+  Browser-verified: meter ~9–11% steady on a fake 220 Hz mic (NS+EC on) for
+  both normal and child presets; pinned at 0% before the fix.
+- Protocol: phoneClient gains tone/pitch actions (clamped in shared
+  audioPresets: clampTone [0.4, 2.5], clampPitch [0.5, 2]) and record-action
+  parsing (was silently dropped). tests/phoneControl.test.ts added (10 tests).
+- Verification: Vitest 10 files / 65 tests pass; phone-server PASS;
+  typecheck exit 0; build exit 0; Playwright FFT pitch PASS; phone page
+  buttons PASS (pitch chip ×1.00→×1.06, preset selected state + note);
+  app preset apply zero errors. Full phone→PC tone/pitch loop E2E NOT
+  re-run this turn (components verified; channel identical to the earlier
+  verified gain/preset/emotion loop) — still pending.
+- Deliverable: /home/user/AvatarStudio-0.2.0-win.zip (154 MB; previous
+  0.1.0 zip removed). electron-builder again printed "Killed" during the
+  duplicate-deps scan; outputs verified complete (asar 1653 files incl.
+  worklet asset; Avatar Studio.exe PE32+ x86-64).
+- Next: T3 Windows gates (per-app WASAPI + real recording/ffprobe),
+  full phone-loop E2E incl. tone/pitch, GitHub link for Setup.exe CI + Pages.

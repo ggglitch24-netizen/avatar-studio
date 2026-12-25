@@ -41,3 +41,13 @@ not just a snapshot.
   not bundled; only use voice models whose terms allow it.
 - **VB-CABLE** (T6 guide only) — never bundled; users download it from
   vb-audio.com themselves.
+
+## @soundtouchjs/audio-worklet 2.1.1 — MPL-2.0 (added 2026-12-25)
+
+Real-time pitch-shifting AudioWorklet from the SoundTouchJS project
+(cutterbl/SoundTouchJS), used for the pitch (درجة الصوت) stage of the
+voice chain. Its dependencies `@soundtouchjs/core`,
+`@soundtouchjs/worklet-base`, and
+`@soundtouchjs/interpolation-strategy-lanczos` (all 2.1.1, MPL-2.0) are
+bundled with it. The worklet processor module is loaded as a Vite `?url`
+asset. Full license text ships in the package LICENSE file.
