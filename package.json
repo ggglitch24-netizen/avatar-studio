@@ -1,6 +1,6 @@
 {
   "name": "avatar-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Screen + audio recording with an animated avatar, phone microphone and auto-updates.",
   "main": "./out/main/index.js",
   "type": "module",
@@ -17,6 +17,7 @@
     "check-env": "node scripts/check-env.mjs"
   },
   "dependencies": {
+    "@soundtouchjs/audio-worklet": "^2.1.1",
     "electron-updater": "6.8.11",
     "qrcode": "1.5.4",
     "react": "19.3.1",

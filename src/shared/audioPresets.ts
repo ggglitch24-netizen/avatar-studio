@@ -68,3 +68,23 @@ export function clampGain(v: number): number {
   if (!Number.isFinite(v)) return 1;
   return Math.min(2, Math.max(0, v));
 }
+
+/**
+ * Tone (timbre) multiplier for the low-pass stage, clamped to
+ * [0.4, 2.5]; below 1 sounds warmer/darker, above 1 brighter/sharper.
+ * Non-finite input becomes 1 (neutral).
+ */
+export function clampTone(v: number): number {
+  if (!Number.isFinite(v)) return 1;
+  return Math.min(2.5, Math.max(0.4, v));
+}
+
+/**
+ * Pitch ratio multiplier clamped to [0.5, 2] (one octave down/up);
+ * non-finite input becomes 1 (neutral). Applied on top of the active
+ * preset's own pitchRatio by the pitch worklet stage.
+ */
+export function clampPitch(v: number): number {
+  if (!Number.isFinite(v)) return 1;
+  return Math.min(2, Math.max(0.5, v));
+}

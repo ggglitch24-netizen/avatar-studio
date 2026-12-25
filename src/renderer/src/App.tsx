@@ -36,7 +36,7 @@ declare global {
 }
 
 // Keep in sync with package.json "version".
-const APP_VERSION = "0.1.0";
+const APP_VERSION = "0.2.0";
 // Static updates site (Vercel). Artifacts themselves live on GitHub Releases;
 // this manifest is what the in-app "Check for updates" button reads first.
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
@@ -193,6 +193,12 @@ export default function App() {
       setPresetId(preset.id);
       void engine.applyPreset(preset.id, activeStreamRef.current);
       setLastPhoneControl(`preset=${preset.id}`);
+    } else if (control.action === "tone") {
+      engine.setTone(control.value);
+      setLastPhoneControl(`tone=×${control.value.toFixed(2)}`);
+    } else if (control.action === "pitch") {
+      void engine.setPitchMultiplier(control.value);
+      setLastPhoneControl(`pitch=×${control.value.toFixed(2)}`);
     } else if (control.action === "emotion") {
       controllerRef.current.handleHotkey(control.stateId, "press", "down");
       applyCurrentFromController();
@@ -269,6 +275,29 @@ export default function App() {
     };
   }, [capturingHotkeyFor]);
 
+  // Level + speech-gate loop: runs from mount, independent of the screen
+  // preview, so the Audio tab meter and avatar talking react to the mic
+  // on every tab (the composite draw loop below only runs with preview).
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      frameRef.current += 1;
+      if (frameRef.current % 6 === 0) {
+        const level = engineRef.current?.getLevel() ?? 0;
+        setAudioLevel(level);
+        const now = performance.now();
+        const nowTalking = gateRef.current.update(activeStreamRef.current ? level : 0, now) || manualTalkRef.current;
+        if (nowTalking !== talkingRef.current) {
+          talkingRef.current = nowTalking;
+          setTalking(nowTalking && !manualTalkRef.current);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   // Composite preview/recording loop: screen (optionally cropped) + avatar.
   useEffect(() => {
     if (!screenStream) return;
@@ -322,17 +351,6 @@ export default function App() {
           }
         }
 
-        frameRef.current += 1;
-        if (frameRef.current % 6 === 0) {
-          const level = engineRef.current?.getLevel() ?? 0;
-          setAudioLevel(level);
-          const now = performance.now();
-          const nowTalking = gateRef.current.update(activeStreamRef.current ? level : 0, now) || manualTalkRef.current;
-          if (nowTalking !== talkingRef.current) {
-            talkingRef.current = nowTalking;
-            setTalking(nowTalking && !manualTalkRef.current);
-          }
-        }
       }
       rafRef.current = requestAnimationFrame(draw);
     };
@@ -1020,10 +1038,10 @@ export default function App() {
                 </label>
               </div>
               {getPreset(presetId).requiresPitchWorklet && (
-                <div className="notice notice-warn" style={{ marginTop: 12 }}>
-                  ⚠ {lang === "ar"
-                    ? "المؤثر ده بيغيّر طبقة الصوت (pitch/formant) وده محتاج ووركليت SoundTouch — بيكمل في مرحلة المؤثرات الكاملة T7. حاليًا بيتم تطبيق باقي السلسلة (فلتر/كومبريسور/تأخير) فقط، فلا تتوقع تغيّر النغمة الكامل من النسخة دي."
-                    : "This preset shifts pitch/formant and needs the SoundTouch worklet — it lands in the full effects stage (T7). For now the rest of the chain (filter/compressor/delay) applies, so don't expect the full pitch change yet."}
+                <div className="notice notice-info" style={{ marginTop: 12 }}>
+                  {lang === "ar"
+                    ? "المؤثر ده بيغيّر درجة الصوت (pitch) فعليًا عبر محرك SoundTouch (AudioWorklet) — وتقدر ترفع أو توطي الدرجة أكتر من زرار «درجة الصوت» في صفحة الموبايل أو تبويب الموبايل هنا."
+                    : "This preset really shifts pitch via the SoundTouch worklet — raise or lower it further with the Pitch controls on the phone page."}
                 </div>
               )}
               <p className="small">

@@ -3,13 +3,15 @@
 // the microphone audio itself flows over WebRTC (Opus), which handles jitter
 // and packet loss far better than raw socket streaming.
 
-import { clampGain } from "../../shared/audioPresets";
+import { clampGain, clampPitch, clampTone } from "../../shared/audioPresets";
 import type { PresetId } from "../../shared/audioPresets";
 
 export type PhoneControl =
   | { action: "gain"; value: number }
   | { action: "mute"; value: boolean }
   | { action: "preset"; value: PresetId }
+  | { action: "tone"; value: number }
+  | { action: "pitch"; value: number }
   | { action: "emotion"; stateId: string }
   | { action: "noise"; value: boolean }
   | { action: "record"; value: "start" | "stop" | "toggle" };
@@ -42,11 +44,23 @@ export function parsePhoneControl(data: unknown): PhoneControl | null {
   if (m.action === "preset" && typeof m.value === "string") {
     return { action: "preset", value: m.value as PresetId };
   }
+  if (m.action === "tone" && typeof m.value === "number") {
+    return { action: "tone", value: clampTone(m.value) };
+  }
+  if (m.action === "pitch" && typeof m.value === "number") {
+    return { action: "pitch", value: clampPitch(m.value) };
+  }
   if (m.action === "emotion" && typeof m.stateId === "string") {
     return { action: "emotion", stateId: m.stateId };
   }
   if (m.action === "noise" && typeof m.value === "boolean") {
     return { action: "noise", value: m.value };
+  }
+  if (
+    m.action === "record" &&
+    (m.value === "start" || m.value === "stop" || m.value === "toggle")
+  ) {
+    return { action: "record", value: m.value };
   }
   return null;
 }
