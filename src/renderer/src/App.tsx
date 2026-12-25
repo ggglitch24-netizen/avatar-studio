@@ -653,13 +653,22 @@ export default function App() {
   };
 
   const startInternetSession = async () => {
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const raw = Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
-    const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+    const code = String(Math.floor(100000 + Math.random() * 900000));
     setNetCode(code);
     ensurePhoneSession().connectInternet(code);
     try { setNetQr(await QRCode.toDataURL(PHONE_SITE_URL, { width: 512, margin: 2 })); } catch { setNetQr(null); }
   };
+
+  // Show the numeric pairing code automatically the first time the
+  // Phone tab opens — type it into the phone website and it connects.
+  const didAutoNetRef = useRef(false);
+  useEffect(() => {
+    if (tab === "phone" && !didAutoNetRef.current) {
+      didAutoNetRef.current = true;
+      void startInternetSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const refreshHostStatus = async () => {
     if (!window.api) return;
@@ -1157,6 +1166,27 @@ export default function App() {
             </div>
 
             <div className="card">
+              <h2 style={{ marginTop: 0 }}>{lang === "ar" ? "ربط الموبايل برقم — اكتبه في الموقع" : "Connect phone with a number — type it in the website"}</h2>
+              <p className="small">{lang === "ar" ? "افتح موقع الموبايل من التليفون (لينك ثابت على النت)، واكتب كود الجلسة اللي هيظهر هنا بعد ما تبدأ الجلسة. الصوت بيعدّي مباشرة بين التليفون والكمبيوتر (WebRTC) والإشارات عبر سيرفر PeerJS عام." : "Open the phone website on your phone (a fixed internet link), then enter the session code shown here after you start a session. Audio flows directly between phone and PC (WebRTC); signaling rides the public PeerJS broker."}</p>
+              <div className="row">
+                <button className="btn btn-primary" onClick={() => void startInternetSession()}>{lang === "ar" ? "بدء جلسة إنترنت" : "Start internet session"}</button>
+                <span className="mono small">{PHONE_SITE_URL}</span>
+              </div>
+              {netCode && (
+                <div style={{ marginTop: 14 }}>
+                  <div className="row">
+                    {netQr && <img className="qr" src={netQr} alt="QR" />}
+                    <div className="grow">
+                      <p className="small">{lang === "ar" ? "اكتب الرقم الكبير ده في موقع التليفون زي ما هو وهيتصل لوحده — أو امسح الـ QR:" : "Type this big number into the phone website exactly as shown and it connects by itself — or scan the QR:"}</p>
+                      <p className="mono" style={{ fontSize: 42, fontWeight: 800, letterSpacing: 4 }}>{netCode}</p>
+                      <p className="small">{lang === "ar" ? "كل جلسة ليها كود جديد، وهو اللي بيأمّن الربط — ما تشاركهوش مع حد." : "Every session gets a fresh code, and it secures the link — don't share it."}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="card">
               <h2 style={{ marginTop: 0 }}>{lang === "ar" ? "سيرفر الموبايل (داخل البرنامج)" : "Phone server (built into the app)"}</h2>
               {!window.api ? (
                 <p className="small">{lang === "ar" ? "تشغيل السيرفر من داخل البرنامج متاح في نسخة الويندوز (.exe). في معاينة المتصفح دي شغّل السيرفر المستقل بأمر npm run phone ووصّل بيه من الكارت اللي تحت." : "Hosting the server in-app is available in the Windows build. In this browser preview, run the standalone server (npm run phone) and connect with the card below."}</p>
@@ -1180,27 +1210,6 @@ export default function App() {
                   <p className="small">{lang === "ar" ? "شغّل الـ QR وكود الاقتران من هنا مباشرة — من غير Node ولا أوامر." : "Start the QR + pairing code right here — no Node or commands needed."}</p>
                   {hostState?.error && <div className="notice notice-err" style={{ marginBottom: 12 }}>{hostState.error}</div>}
                   <button className="btn btn-primary" disabled={hostBusy} onClick={() => void startHostedServer()}>{lang === "ar" ? "تشغيل سيرفر الموبايل" : "Start phone server"}</button>
-                </div>
-              )}
-            </div>
-
-            <div className="card">
-              <h2 style={{ marginTop: 0 }}>{lang === "ar" ? "من الإنترنت (من أي مكان)" : "From the internet (anywhere)"}</h2>
-              <p className="small">{lang === "ar" ? "افتح موقع الموبايل من التليفون (لينك ثابت على النت)، واكتب كود الجلسة اللي هيظهر هنا بعد ما تبدأ الجلسة. الصوت بيعدّي مباشرة بين التليفون والكمبيوتر (WebRTC) والإشارات عبر سيرفر PeerJS عام." : "Open the phone website on your phone (a fixed internet link), then enter the session code shown here after you start a session. Audio flows directly between phone and PC (WebRTC); signaling rides the public PeerJS broker."}</p>
-              <div className="row">
-                <button className="btn btn-primary" onClick={() => void startInternetSession()}>{lang === "ar" ? "بدء جلسة إنترنت" : "Start internet session"}</button>
-                <span className="mono small">{PHONE_SITE_URL}</span>
-              </div>
-              {netCode && (
-                <div style={{ marginTop: 14 }}>
-                  <div className="row">
-                    {netQr && <img className="qr" src={netQr} alt="QR" />}
-                    <div className="grow">
-                      <p className="small">{lang === "ar" ? "امسح الـ QR بالموبايل وافتح الصفحة، بعدين اكتب كود الجلسة ده فيها ودوس اتصال:" : "Scan the QR with your phone to open the page, then enter this session code and connect:"}</p>
-                      <p className="mono" style={{ fontSize: 26, fontWeight: 800 }}>{netCode}</p>
-                      <p className="small">{lang === "ar" ? "كل جلسة ليها كود جديد، وهو اللي بيأمّن الربط — ما تشاركهوش مع حد." : "Every session gets a fresh code, and it secures the link — don't share it."}</p>
-                    </div>
-                  </div>
                 </div>
               )}
             </div>

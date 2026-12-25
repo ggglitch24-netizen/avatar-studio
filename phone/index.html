@@ -100,7 +100,7 @@
 
   <div class="card">
     <label class="field">كود الاقتران (من تيرمينال الكمبيوتر)
-      <input id="code" type="text" autocomplete="one-time-code" placeholder="الكود من البرنامج" />
+      <input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="الرقم اللي في البرنامج (6 أرقام)" />
     </label>
     <div class="row">
       <button id="connectBtn" class="btn primary" type="button">اتصال بالكمبيوتر</button>
@@ -343,6 +343,19 @@ function connectPeerJs(codeRaw) {
   peer.on("error", (e) => setStatus(`خطأ اتصال: ${e.type || e}`, "err"));
   peer.on("disconnected", () => { try { peer.reconnect(); } catch {} });
 }
+
+// Internet mode: typing the full 6-digit number connects automatically.
+let autoConnectTimer = null;
+$("code").addEventListener("input", () => {
+  const digits = $("code").value.replace(/\D/g, "");
+  clearTimeout(autoConnectTimer);
+  if (INTERNET_MODE && digits.length === 6) {
+    autoConnectTimer = setTimeout(() => {
+      if ($("code").value.replace(/\D/g, "").length === 6) $("connectBtn").click();
+    }, 600);
+  }
+});
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("connectBtn").click(); });
 
 $("connectBtn").addEventListener("click", () => {
   const code = $("code").value.trim();

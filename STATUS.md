@@ -331,3 +331,11 @@
 - Permanent public links (verified 200): program https://brisk-flurry-gu67w1m-cook-6d36.vercel.app/ (manifest now serves 0.2.1), phone https://swift-neon-11fvam8-cook-6d36.vercel.app/ (CDN PeerJS page). Old *.tmp.now deployment URLs remain as immutable public snapshots.
 - App URLs switched to the vercel.app production domains (UPDATE_MANIFEST_URL + PHONE_SITE_URL); typecheck 0, Vitest 65/65; win zip rebuilt (asar verified both domains + 0.2.1) /home/user/AvatarStudio-0.2.1-win.zip. In-app auto-check now discovers 0.2.1 for 0.2.0 installs (banner in-app).
 - Note: `vercel curl` auto-created a Protection Bypass automation secret on brisk-flurry project; harmless while protection is off (revocable in project settings).
+
+## later 13 — numeric-code pairing (easiest path first)
+- Owner asked: program shows a number, type it in the website, connects — easier way.
+- App: internet session code is now 6 digits (was 8-char alnum with dash); internet card moved ABOVE the LAN card in Phone tab; code auto-generated/shown the first time the Phone tab opens (useRef-guarded effect), displayed at 42px; copy updated ("اكتب الرقم الكبير ده في موقع التليفون زي ما هو وهيتصل لوحده").
+- Phone page: code input is numeric (inputmode/pattern/maxlength 6); in internet mode, completing 6 digits auto-connects after 600ms debounce (button still works; Enter submits too).
+- phone-site/ re-synced (CDN PeerJS variant) and redeployed to production via CLI (swift-neon-11fvam8-cook-6d36.vercel.app); live page verified: inputmode + autoConnectTimer present.
+- Headless E2E PASS (vite on 5188, not presented): open Phone tab -> code 420539 appeared WITHOUT clicking -> typed digits on phone page -> auto-connected (auth-ok, no button click) -> mic -> WebRTC connected (internet) -> app audio-streaming+recording. Zero page errors.
+- Typecheck 0, Vitest 65/65; win zip rebuilt with all of the above (asar verified domains + numeric-code constants), /home/user/AvatarStudio-0.2.1-win.zip.
