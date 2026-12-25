@@ -1,110 +1,104 @@
 # Avatar Studio — STATUS
 
-> Rules (from MASTER PROMPT): one task at a time, tests first, show real
-> output, commit after each task, update this file. Never claim "done"
-> without fresh verification evidence.
+> Rules: one task at a time, tests first, show real output, commit after
+> each task, update this file. Never claim "done" without fresh evidence.
 
-## Current state
+## Current state (updated 2026-12-25, user said "start implementing")
 
-- **Done: T0 (partial — environment differs from target)**
-- **Next: User approves PLAN_AR.md → then T1 (Skeleton + first installer)**
-- **Blocked for full T0 pass: Windows PC checks (see Known problems)**
+- **Done: T0 (partial — Windows-only items pending on user PC)**
+- **Done: T1 skeleton** — Electron + TypeScript + React app builds
+  (`npm run build` exit 0: main/preload/renderer bundles in `out/`).
+  Sidebar with Record / Character / Audio / Phone / Settings, Arabic RTL
+  (English LTR toggle in Settings). Browser preview runs and was
+  screenshot-verified at 1280x800 (no console errors, no clipped text).
+- **Core logic done + unit-tested (30/30 pass):** speech gate
+  (30 ms attack / 250 ms release), emotion state resolution
+  (idle vs talking), hotkey modes press/hold/toggle + priority,
+  duplicate-hotkey detection, update-manifest parsing + version compare,
+  audio preset definitions + gain clamp, phone pairing/routing gate.
+- **Phone microphone (T6 slice, working):** HTTPS signaling server
+  (`npm run phone`, self-signed cert + pairing code, one phone only) and
+  the phone page (`phone/index.html`: mic, level meter, gain, mute,
+  effect, noise, emotion buttons, wake lock). PC side answers WebRTC
+  (Opus) in the app's Phone tab; phone controls apply live (gain/mute/
+  preset/emotion/record start-stop).
+  Evidence: server integration script 9/9 PASS; Playwright E2E with fake
+  mic 6/6 PASS (audio stream arrives, gain + emotion controls reach PC);
+  HTTPS mode verified with curl -k.
+- **First Windows build attempt:** `win-unpacked/Avatar Studio.exe`
+  (PE32+ x64, 240 MB) was produced on Linux, but the NSIS step fails here
+  (`wine process failed ENOENT` — Wine is not installed in this sandbox).
+  The partial Setup.exe stub was deleted rather than shipped broken.
+  Real installer builds move to GitHub Actions `windows-latest`
+  (workflow written, not yet run — needs a GitHub repo).
+- **Updates site (T10 slice, files ready, NOT deployed):** `site/` +
+  `updates/latest.json` v0.1.0. Vercel connector token can read but
+  project creation was denied (`Access denied`); deployment is one
+  manual step by the user (see `docs/UPDATES_AR.md`). Until then the
+  in-app check button reports a fetch error honestly.
+- **Next: T2 hardening** (chunked-to-disk recording in Electron +
+  ffprobe test), then T3 Windows per-app audio test. Windows/CI gates in
+  Known problems.
 
-## T0 evidence (run 2026-12-25 in the Arena sandbox)
+## Verification evidence (fresh runs, 2026-12-25)
 
-Sandbox is **Linux (Debian 13)**, not the target Windows 10/11 PC. Results:
-
-| Check | Result |
+| Command | Result |
 | --- | --- |
-| OS | Linux x86_64, Debian GNU/Linux 13 (trixie) — NOT Windows |
-| git | `git version 2.47.3` ✅ |
-| system node | `v20.20.2` ❌ (below required 24 LTS) |
-| portable node (downloaded from nodejs.org into `/tmp` for this session only) | `v24.24.0`, npm `11.21.3` ✅ |
-| gh (GitHub CLI) | `command not found` ❌ in sandbox |
-| GitHub API | HTTP 403 rate-limit from the sandbox shared IP (skills CLI fell back to `git clone`; security audit skipped) ⚠️ |
-| REA CLI | `npx -y rea-agents@latest --help` → `rea@7.2.0` with full command list, exit 0 ✅ (CLI mode works without MCP registration) |
-| REA setup | **Not run**: `npx rea-agents setup` is interactive (agent selection + approval + restart). Must be run on the user's Windows PC / agent. See `WINDOWS_SETUP_AR.md`. ⚠️ |
-| Skills CLI | `npx -y skills --help` works; `skills find electron/webrtc/"web audio"/playwright/typescript` work non-interactively with stdin closed ✅ |
-| VS Build Tools (C++) | N/A on Linux ❌ — Windows-only step |
+| `npm run typecheck` | exit 0, no errors |
+| `npx vitest run` | 5 files, **30/30 tests pass** |
+| `node scripts/test-phone-server.mjs` | **9/9 PASS** (health, page, wrong code, both auths, relay, ping/pong, second phone rejected) |
+| Playwright E2E (fake mic, phone page ↔ app) | **6/6 PASS** (WebRTC connected, audio arrives, gain/emotion controls) |
+| `npm run build` (electron-vite) | exit 0 — `out/main`, `out/preload`, `out/renderer` |
+| `npm run pack:win` (on Linux) | win-unpacked exe built; NSIS step fails `wine ENOENT` (expected here) |
+| Screenshots 1280x800 (all 5 tabs) | rendered RTL, no console errors |
+| `node scripts/check-env.mjs` (Node 24) | PASS required tools; gh MISSING (sandbox) |
 
-### Skills installed (project scope, `.agents/skills/`, see `skills-lock.json`)
+## Known problems / limitations (honest list)
 
-From the MASTER PROMPT, all installed with `--copy -p` and verified with
-`npx skills list -p`:
-
-- `find-skills` (vercel-labs/skills)
-- superpowers (obra/superpowers): brainstorming, diagnosing-superpowers,
-  dispatching-parallel-agents, executing-plans, finishing-a-development-branch,
-  receiving-code-review, requesting-code-review, subagent-driven-development,
-  systematic-debugging, test-driven-development, using-git-worktrees,
-  using-superpowers, verification-before-completion, writing-plans,
-  writing-skills
-- `frontend-design`, `webapp-testing` (anthropics/skills)
-
-`SKILL.md` read and followed so far: `find-skills`, `using-superpowers`,
-`verification-before-completion`, `frontend-design`, `webapp-testing`,
-and the opening sections of `brainstorming` + `writing-plans`.
-The remaining installed skills (e.g. `test-driven-development`,
-`systematic-debugging`) must be read in full **before** their task uses them.
-
-### Skills found but NOT installed (decision deferred to their task)
-
-Per `find-skills` quality rules (install count, source reputation, read
-before trusting), none of these third-party skills was installed blindly:
-
-- Electron: `buruviqis88/agent-skills-kit@electron` (7K installs),
-  `electron/electron@electron-chromium-upgrade` (642) — evaluate at T1.
-- WebRTC: `buruviqis88/agent-skills-kit@webrtc` (7K) — evaluate at T6.
-- Web Audio: `martinholovsky/claude-skills-generator@web-audio-api` (495)
-  — below the 1K preference; evaluate at T7 or skip.
-- Playwright: `microsoft/playwright-cli@playwright-cli` (251.8K) exists, but
-  Anthropic `webapp-testing` already covers the prompt's need.
-
-## Research done in T0
-
-See `RESEARCH.md` (veadotube mini behavior + WebSocket API, OBS concepts,
-library version snapshot taken 2026-12-25 — re-check every version and
-README again at install time in T1; those numbers are a snapshot, not a pin).
-
-## Known problems / blockers
-
-1. **Sandbox ≠ Windows.** WASAPI per-app loopback audio, NSIS installer,
-   global hotkeys while a game is focused, real microphone/phone tests
-   cannot be verified here. Options: build/test on the user's Windows PC,
-   and/or a GitHub Actions `windows-latest` runner for build + automated
-   tests (T10 workflow can be pulled forward if needed). Manual tests
-   (hearing audio, real phone) always need the user.
-2. **System Node is 20** in the sandbox; the app requires Node 24 LTS
-   (24.11+). Portable Node 24.24.0 in `/tmp` was used only to prove REA /
-   skills CLIs respond. On Windows: install Node 24 LTS officially.
-3. **gh missing + GitHub API rate limit (403)** in the sandbox. On Windows:
-   `winget install GitHub.cli` then `gh auth login`.
-4. **REA `setup` not run** (interactive agent registration). CLI use via
-   `npx rea-agents@latest` / npm package works today. Setup on Windows
-   writes agent config and asks for approval — do it with the user present.
-5. **Windows installer from Linux is doubtful** (electron-builder NSIS
-   cross-build usually needs Wine). T1's packaging test is therefore a
-   Windows/CI gate, not a sandbox gate.
-6. **Per-app audio libraries untested**: `loopback-capture@5.0.0` and
-   `@ventsin/audio-capture@0.1.0` both claim WASAPI process loopback on
-   Windows; the prompt requires testing both and keeping the one that works
-   (T3). `ffmpeg-static` is GPL — do **not** bundle it; an LGPL FFmpeg build
-   still needs sourcing + license review if required (see
-   `THIRD_PARTY_NOTICES.md`).
-7. Unsigned installer → Windows SmartScreen warning (expected; see T10).
+1. **Sandbox ≠ Windows.** GUI Electron launch (libgtk missing), WASAPI
+   per-app audio, NSIS-under-Wine, global hotkeys over a game, and real
+   phone/mic tests need the user's Windows PC or a Windows CI run.
+2. **Recording currently buffers the whole WebM blob in memory** and
+   downloads it at the end (browser preview path). Chunked writing to
+   disk during recording + ffprobe/duration/memory tests are T2 — do
+   not do 30-minute recordings on this build yet.
+3. **Screen-source picker in Electron** uses the stored selection +
+   `setDisplayMediaRequestHandler` (guarded once-callback) but is not
+   GUI-tested here; browser preview uses the browser picker.
+4. **Per-app audio** (one app only) is NOT implemented yet: Electron
+   only exposes full system loopback; WASAPI process-loopback needs the
+   native-module test on Windows (T3, two candidate libraries).
+5. **Pitch/formant presets** (child/deep/old-man full effect) need the
+   SoundTouch worklet (T7). Their other chain stages (EQ/compressor/
+   delay) apply now; the UI warns about the missing pitch part.
+6. **Global hotkeys** currently work while Avatar Studio has focus.
+   The press/release hook that also works over a game is T5-native
+   (`uiohook-napi`, needs VS Build Tools on Windows).
+7. **Phone server is standalone** (`npm run phone` terminal process).
+   Hosting it inside the Electron app (auto-start, QR with code,
+   firewall prompt) is the rest of T6.
+8. **Avatar media persistence**: imported files live as object URLs for
+   the session in this skeleton; copying into a project folder +
+   profile JSON export/import is T4/T5 proper.
+9. **Updates**: site not deployed yet (Vercel token read-only), GitHub
+   repo not linked (`TODO_OWNER/TODO_REPO` in `package.json` publish
+   config), so electron-updater auto-install is wired but inactive.
+   Unsigned builds will trigger SmartScreen.
+10. System Node in sandbox is 20 (portable Node 24.24.0 in /tmp used);
+    `gh` missing + GitHub API rate-limited from this sandbox.
 
 ## Task board
 
-- [x] T0 Setup + research (partial: Windows-only items pending on user PC)
-- [ ] T1 Skeleton + first installer
-- [ ] T2 Screen recording
-- [ ] T3 Audio sources
-- [ ] T4 Character engine
-- [ ] T5 Emotions + hotkeys
-- [ ] T6 Phone microphone page
-- [ ] T7 Voice effects
+- [x] T0 Setup + research (partial: Windows-only items pending)
+- [x] T1 Skeleton (+ Linux-side packaging attempt; Setup.exe pending Windows CI)
+- [ ] T2 Screen recording hardening (chunked disk writes, ffprobe tests)
+- [ ] T3 Audio sources (Windows per-app WASAPI test)
+- [~] T4 Character engine (logic + import/preview done; persistence + OBS window pending)
+- [~] T5 Emotions + hotkeys (modes logic + UI done; global hook pending)
+- [~] T6 Phone mic (server + page + WebRTC/carried controls done; in-app hosting + real-phone test pending)
+- [~] T7 Voice effects (preset defs + chain stages done; pitch worklet + device tests pending)
 - [ ] T8 AI voice plugin (optional, after T7)
-- [ ] T9 Design polish
-- [ ] T10 Updates + website
+- [~] T9 Design (first pass done; approval screenshots of every screen pending)
+- [~] T10 Updates + website (site files + CI workflow ready; deploy + repo link pending)
 - [ ] T11 veadotube mini link (optional)
 - [ ] T12 Final verification

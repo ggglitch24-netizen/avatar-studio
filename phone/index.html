@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>مايك الموبايل — Avatar Studio</title>
+<style>
+  :root { color-scheme: dark; --bg:#14171d; --panel:#1c2029; --line:#323a4a; --text:#eef1f6; --muted:#9aa5b5; --accent:#7c5cff; --teal:#00c2a8; --danger:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:var(--bg); color:var(--text); padding:20px 16px 40px; }
+  h1 { font-size:22px; margin:4px 0 6px; }
+  .sub { color:var(--muted); line-height:1.8; margin:0 0 18px; font-size:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  button, input, select { font:inherit; color:var(--text); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .btn { padding:12px 18px; border-radius:12px; border:1px solid var(--line); background:#232936; cursor:pointer; width:100%; font-weight:700; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.danger { background:var(--danger); border-color:var(--danger); color:#fff; }
+  .btn:disabled { opacity:.45; }
+  .btn.selected { background:var(--teal); border-color:var(--teal); color:#04241e; }
+  input[type="text"], select { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; width:100%; }
+  input[type="range"] { width:100%; accent-color:var(--accent); height:34px; }
+  label.field { display:block; color:var(--muted); font-size:14px; margin-bottom:12px; }
+  label.field .val { color:var(--text); font-weight:700; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .status { font-size:14px; line-height:1.9; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#666; vertical-align:middle; margin-inline-end:6px; }
+  .dot.on { background:var(--teal); } .dot.err { background:var(--danger); }
+  .meter { height:16px; background:var(--bg); border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .meter-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--teal),#f5a524,var(--danger)); }
+  .emotions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .warn { background:rgba(245,165,36,.12); border:1px solid rgba(245,165,36,.5); border-radius:12px; padding:12px; line-height:1.8; font-size:13px; margin-bottom:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+  <h1>🎙 مايك الموبايل</h1>
+  <p class="sub">الصوت من تليفونك بيتبعت للكمبيوتر وبيتسجل جوه البرنامج، وتقدر تتحكم في الجين والمؤثر والمشاعر من الصفحة دي. خلي الشاشة شغالة وانت بتسجل (بنحاول نمنع قفلها تلقائيًا).</p>
+
+  <div class="warn">أول مرة المتصفح هيحذّر من شهادة الأمان (السيرفر محلي بشهادة ذاتية التوقيع) — دوس «متقدم» ثم «المتابعة». ولازم نفس الواي فاي.</div>
+
+  <div class="card">
+    <label class="field">كود الاقتران (من تيرمينال الكمبيوتر)
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />
+    </label>
+    <div class="row">
+      <button id="connectBtn" class="btn primary">اتصال بالكمبيوتر</button>
+      <button id="micBtn" class="btn" disabled>تشغيل المايك</button>
+    </div>
+    <p class="status"><span id="dot" class="dot"></span><span id="status">مش متصل</span><span id="latency"></span></p>
+    <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
+  </div>
+
+  <div class="card">
+    <label class="field">قوة الصوت في التسجيل: <span class="val" id="gainVal">100%</span>
+      <input id="gain" type="range" min="0" max="200" value="100" />
+    </label>
+    <div class="row">
+      <button id="muteBtn" class="btn" disabled>🔇 كتم</button>
+      <button id="recordBtn" class="btn danger" disabled>⏺ بدء التسجيل</button>
+    </div>
+    <label class="field" style="margin-top:14px">المؤثر
+      <select id="preset">
+        <option value="normal">طبيعي</option>
+        <option value="studio">استوديو</option>
+        <option value="robot">روبوت</option>
+        <option value="echo">صدى</option>
+        <option value="deep">صوت عميق</option>
+        <option value="child">طفل صغير</option>
+        <option value="oldman">رجل عجوز</option>
+      </select>
+    </label>
+    <label class="field"><input id="noise" type="checkbox" checked style="width:auto" /> إزالة الضوضاء (تُطبق عند تشغيل المايك)</label>
+    <label class="field"><input id="monitor" type="checkbox" style="width:auto" /> اسمع نفسي في سماعات الموبايل (اختياري)</label>
+    <p class="sub" id="presetNote" style="margin:0"></p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px">المشاعر</h3>
+    <div class="emotions" id="emotions">
+      <button class="btn emotion" data-id="calm">طبيعي</button>
+      <button class="btn emotion" data-id="happy">سعيد</button>
+      <button class="btn emotion" data-id="angry">غاضب</button>
+      <button class="btn emotion" data-id="scared">خائف</button>
+    </div>
+    <label class="field" style="margin-top:14px">حالة مخصصة من البرنامج (اكتب اسمها زي ما هو في الكمبيوتر)
+      <input id="customEmotion" type="text" placeholder="مثلاً: متحمس" />
+    </label>
+    <button id="customEmotionBtn" class="btn">ابعت المشاعر للكمبيوتر</button>
+    <p class="sub" id="emotionNote" style="margin-top:10px"></p>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws = null;
+let pc = null;
+let micStream = null;
+let audioCtx = null;
+let analyser = null;
+let monitorNode = null;
+let wakeLock = null;
+let muted = false;
+let recording = false;
+let pingTimer = null;
+const pendingCandidates = [];
+
+function setStatus(text, mode) {
+  $("status").textContent = text;
+  $("dot").className = "dot" + (mode === "on" ? " on" : mode === "err" ? " err" : "");
+}
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+function sendControl(control) { send(Object.assign({ type: "control" }, control)); }
+
+async function requestWakeLock() {
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch { /* unsupported */ }
+}
+async function releaseWakeLock() {
+  try { await wakeLock?.release(); } catch { /* noop */ }
+  wakeLock = null;
+}
+
+function wsUrl() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}/signaling`;
+}
+
+function meterLoop() {
+  if (!analyser) return;
+  const data = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(data);
+  let sum = 0;
+  for (const v of data) sum += v * v;
+  const level = Math.min(1, Math.sqrt(sum / data.length) * 3);
+  $("meterFill").style.width = `${Math.round(level * 100)}%`;
+  requestAnimationFrame(meterLoop);
+}
+
+async function startMic() {
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: $("noise").checked,
+      autoGainControl: false,
+    },
+  });
+  audioCtx = audioCtx ?? new AudioContext();
+  await audioCtx.resume();
+  const src = audioCtx.createMediaStreamSource(micStream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512;
+  src.connect(analyser);
+  if ($("monitor").checked) {
+    monitorNode = audioCtx.createGain();
+    analyser.connect(monitorNode).connect(audioCtx.destination);
+  }
+  requestAnimationFrame(meterLoop);
+
+  pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  pc.onicecandidate = (e) => { if (e.candidate) send({ type: "candidate", candidate: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    setStatus(`WebRTC: ${pc.connectionState}`, pc.connectionState === "connected" ? "on" : pc.connectionState === "failed" ? "err" : "");
+  };
+  for (const track of micStream.getTracks()) pc.addTrack(track, micStream);
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  send({ type: "offer", sdp: pc.localDescription.sdp });
+  $("micBtn").textContent = "⏹ إيقاف المايك";
+  $("muteBtn").disabled = false;
+  $("recordBtn").disabled = false;
+  await requestWakeLock();
+  sendControl({ action: "noise", value: $("noise").checked });
+  sendControl({ action: "preset", value: $("preset").value });
+  sendControl({ action: "gain", value: Number($("gain").value) / 100 });
+}
+
+async function stopMic() {
+  micStream?.getTracks().forEach((t) => t.stop());
+  micStream = null;
+  try { monitorNode?.disconnect(); } catch {}
+  monitorNode = null;
+  try { pc?.close(); } catch {}
+  pc = null;
+  $("micBtn").textContent = "تشغيل المايك";
+  $("muteBtn").disabled = true;
+  $("recordBtn").disabled = true;
+  $("meterFill").style.width = "0%";
+  await releaseWakeLock();
+  sendControl({ action: "mute", value: true });
+}
+
+$("connectBtn").addEventListener("click", () => {
+  const code = $("code").value.trim();
+  if (!code) { setStatus("اكتب كود الاقتران الأول", "err"); return; }
+  ws?.close();
+  ws = new WebSocket(wsUrl());
+  setStatus("بيتصل…");
+  ws.onopen = () => {
+    send({ type: "hello", role: "phone" });
+    send({ type: "auth", role: "phone", code });
+  };
+  ws.onerror = () => setStatus("خطأ في الاتصال — اتأكد إن العنوان https وإنك على نفس الواي فاي", "err");
+  ws.onclose = () => { setStatus("انقطع الاتصال"); $("micBtn").disabled = true; };
+  ws.onmessage = async (ev) => {
+    let msg;
+    try { msg = JSON.parse(String(ev.data)); } catch { return; }
+    if (msg.type === "auth-ok") {
+      setStatus("متصل بالكمبيوتر — شغّل المايك", "on");
+      $("micBtn").disabled = false;
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => send({ type: "ping", ts: Date.now() }), 3000);
+      return;
+    }
+    if (msg.type === "auth-error") { setStatus(`رفض الاتصال: ${msg.error}`, "err"); return; }
+    if (msg.type === "pong") { $("latency").textContent = ` · تأخير ${Math.max(0, Date.now() - msg.ts)}ms`; return; }
+    if (msg.type === "control" && msg.action === "emotion") {
+      $("emotionNote").textContent = `الكمبيوتر اختار: ${msg.stateId}`;
+      document.querySelectorAll(".emotion").forEach((b) => b.classList.toggle("selected", b.dataset.id === msg.stateId));
+      return;
+    }
+    if (msg.type === "answer") {
+      await pc.setRemoteDescription({ type: "answer", sdp: msg.sdp });
+      for (const c of pendingCandidates.splice(0)) { try { await pc.addIceCandidate(c); } catch {} }
+      return;
+    }
+    if (msg.type === "candidate" && msg.candidate) {
+      if (pc && pc.remoteDescription) { try { await pc.addIceCandidate(msg.candidate); } catch {} }
+      else pendingCandidates.push(msg.candidate);
+    }
+  };
+});
+
+$("micBtn").addEventListener("click", async () => {
+  try {
+    if (micStream) await stopMic(); else await startMic();
+  } catch (e) {
+    setStatus(`مشكلة في المايك: ${e.name}: ${e.message}`, "err");
+  }
+});
+
+$("gain").addEventListener("input", (e) => {
+  $("gainVal").textContent = `${e.target.value}%`;
+  sendControl({ action: "gain", value: Number(e.target.value) / 100 });
+});
+$("muteBtn").addEventListener("click", () => {
+  muted = !muted;
+  micStream?.getAudioTracks().forEach((t) => { t.enabled = !muted; });
+  $("muteBtn").textContent = muted ? "🔊 فك الكتم" : "🔇 كتم";
+  $("muteBtn").classList.toggle("danger", muted);
+  sendControl({ action: "mute", value: muted });
+});
+$("recordBtn").addEventListener("click", () => {
+  recording = !recording;
+  $("recordBtn").textContent = recording ? "⏹ إيقاف التسجيل" : "⏺ بدء التسجيل";
+  sendControl({ action: "record", value: recording ? "start" : "stop" });
+});
+$("preset").addEventListener("change", (e) => {
+  sendControl({ action: "preset", value: e.target.value });
+  const needsPitch = ["deep", "child", "oldman"].includes(e.target.value);
+  $("presetNote").textContent = needsPitch ? "ملحوظة: تغيير النغمة الكامل (pitch) بيكمل في الكمبيوتر في مرحلة المؤثرات الكاملة؛ باقي السلسلة بيتم تطبيقها فورًا." : "";
+});
+$("noise").addEventListener("change", (e) => sendControl({ action: "noise", value: e.target.checked }));
+document.querySelectorAll(".emotion").forEach((b) => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".emotion").forEach((x) => x.classList.remove("selected"));
+    b.classList.add("selected");
+    sendControl({ action: "emotion", stateId: b.dataset.id });
+  });
+});
+$("customEmotionBtn").addEventListener("click", () => {
+  const name = $("customEmotion").value.trim();
+  if (!name) return;
+  $("emotionNote").textContent = `بعتّ: ${name}`;
+  sendControl({ action: "emotion", stateId: name });
+});
+</script>
+</body>
+</html>

@@ -124,3 +124,41 @@ Electron APIs named in the prompt (verify in current docs at T1):
 for hidden avatar window. `globalShortcut` has no key-release event,
 hence `uiohook-napi` for press/release/hold detection (only matches our
 configured shortcuts; never log/store/send keystrokes).
+
+## 6. Implementation research (2026-12-25, before T1 code)
+
+- **Screen + system audio (Electron):** `desktopCapturer.getSources` +
+  `session.setDisplayMediaRequestHandler(cb)`; the callback must include a
+  video source even for audio-only capture (`audio: 'loopback'`), must be
+  answered exactly once (guard against cancelled requests throwing), and
+  must answer `{}` on failure. Windows uses WASAPI loopback (no permission
+  prompt); macOS 14.4+ uses ScreenCaptureKit. Sources:
+  electronjs.org/docs desktopCapturer; Electron 45 docs via search.
+- **Per-app audio:** Electron does NOT expose arbitrary-app audio capture
+  yet (feature request electron/electron#54628, Oct 2026: `setDisplayMedia-
+  RequestHandler` only supports system loopback / WebFrameMain). On Windows
+  the supported route is WASAPI process loopback
+  (`AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS` via `ActivateAudioInterfaceAsync`,
+  INCLUDE/EXCLUDE target process tree; Microsoft's ApplicationLoopback
+  sample requires Win10 build 20348+). Hence T3 = test native candidates
+  (`loopback-capture`, `@ventsin/audio-capture`) on a real Windows PC.
+- **Phone microphone:** WebRTC/Opus for the audio (UDP, jitter buffer,
+  packet-loss concealment — clearly better than WebSocket/TCP streaming on
+  Wi-Fi), WebSocket only for signaling + tiny control messages, HTTPS
+  required for `getUserMedia`, `track.enabled=false` for instant mute
+  without renegotiation. Sources: WebRTC explainers + Cartesia/taqari
+  transport comparisons (searched 2026-12-25).
+- **Updates:** electron-updater + GitHub Releases (NSIS exe + `latest.yml`
+  + `.blockmap`) is the simplest reliable host; a generic-provider CDN
+  (e.g. Vercel-hosted manifest) is the scalable variant, but binary
+  artifacts with Range/blockmap semantics belong on a proper file host.
+  Chosen hybrid: GitHub Releases for artifacts, Vercel site for the
+  human download page + `latest.json` manifest; install-on-quit via
+  electron-updater once the repo is linked (T10). Sources: electron.build
+  publish docs, electron-updater guides (searched 2026-12-25).
+- **Skills check (find-skills, verified before trusting):** Electron
+  candidates are third-party (`buruviqis88/agent-skills-kit@electron` 7K
+  installs etc.) — not installed; the official Electron docs + the
+  already-installed superpowers/frontend/webapp-testing skills cover the
+  need. Microsoft `playwright-cli` skill exists (251.8K) but Anthropic
+  `webapp-testing` was already installed per the prompt.

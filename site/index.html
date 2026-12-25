@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Avatar Studio — تحميل وتحديثات</title>
+<style>
+  :root { color-scheme: dark; --bg:#14171d; --panel:#1c2029; --line:#323a4a; --text:#eef1f6; --muted:#9aa5b5; --accent:#7c5cff; --teal:#00c2a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:radial-gradient(900px 500px at 80% -10%, #2a2148 0%, var(--bg) 55%); color:var(--text); }
+  .wrap { max-width:880px; margin:0 auto; padding:48px 20px 70px; }
+  h1 { font-size:38px; margin:0 0 10px; }
+  h1 .grad { background:linear-gradient(90deg,var(--accent),var(--teal)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--muted); font-size:17px; line-height:1.9; margin:0 0 26px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:22px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .feat h3 { margin:0 0 8px; font-size:16px; }
+  .feat p { margin:0; color:var(--muted); line-height:1.8; font-size:14px; }
+  .btn { display:inline-block; padding:13px 26px; border-radius:12px; background:var(--accent); color:#fff; text-decoration:none; font-weight:800; }
+  .btn.disabled { background:#2a3040; color:var(--muted); pointer-events:none; }
+  .ver { color:var(--teal); font-weight:700; }
+  .mono { font-family:Consolas,monospace; direction:ltr; unicode-bidi:embed; }
+  .small { color:var(--muted); font-size:13px; line-height:1.9; }
+  ul { line-height:2; color:var(--muted); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🎭 <span class="grad">Avatar Studio</span></h1>
+    <p class="sub">سجّل شاشتك وصوتك وشخصيتك الكارتون في برنامج واحد: الشخصية ساكتة تتحرك بهدوء، وأول ما تتكلم تتبدل لملف الكلام — مع مشاعر (فرح/غضب/خوف/أي اسم من تأليفك) ليها اختصارات، وموبايلك يبقى مايك بصفحة ويب وQR.</p>
+
+    <div class="card">
+      <h2 style="margin:0 0 10px">التحميل</h2>
+      <p>أحدث إصدار: <span class="ver mono" id="version">…</span></p>
+      <p id="notes" class="small"></p>
+      <a id="downloadBtn" class="btn disabled" href="#" rel="noreferrer">الإصدار الأول لسه بيتبني — تابع GitHub Releases</a>
+      <p class="small">بيانات التحديث للبرنامج نفسه موجودة في <span class="mono">/updates/latest.json</span> — زرار «التحقق من التحديثات» جوه البرنامج بيقرأه تلقائيًا. البرنامج لويندوز 10 (2004+) و11، وبيحتاج Node مش مطلوب على جهاز المستخدم النهائي (المثبّت مستقل).</p>
+    </div>
+
+    <div class="grid">
+      <div class="card feat"><h3>⏺ تسجيل شاشة + صوت + شخصية</h3><p>اختر شاشة أو نافذة أو جزء محدد، والصوت من مايك معين أو النظام أو الموبايل، والشخصية مرسومة فوق التسجيل.</p></div>
+      <div class="card feat"><h3>🎭 شخصية تتكلم وتسكت لوحدها</h3><p>ملف صامت بيتكرر وانت ساكت وملف كلام بيتحرك وانت بتتكلم (GIF/WebP/فيديو)، عتبة صوت منزلقة من غير رفة.</p></div>
+      <div class="card feat"><h3>😠 مشاعر باختصارات</h3><p>فرح وغضب وخوف وحالات من تأليفك بلا حدود، كل حالة باختصار (ضغطة/دوس/تبديل) وملفاتها الخاصة.</p></div>
+      <div class="card feat"><h3>📱 الموبايل مايك</h3><p>افتح صفحة الموبايل بـ QR، اتكلم، والصوت يتبعت للكمبيوتر ويتسجل — مع تحكم في الجين والمؤثر والمشاعر من الموبايل.</p></div>
+      <div class="card feat"><h3>🎙 مؤثرات صوت</h3><p>طبيعي، استوديو، روبوت، صدى، صوت عميق، طفل، رجل عجوز — مع إزالة ضوضاء. (المرحلة الكاملة قيد التطوير)</p></div>
+      <div class="card feat"><h3>🔄 تحديثات تلقائية</h3><p>لما ينزل إصدار جديد هنا، البرنامج يعرف من زرار «التحقق من التحديثات» وينزّله.</p></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px">ملحوظات التثبيت</h3>
+      <ul>
+        <li>المثبّت غير موقّع رقميًا بعد، فويندوز (SmartScreen) ممكن يحذّر أول مرة — «معلومات إضافية» ثم «تشغيل على أي حال».</li>
+        <li>صفحة مايك الموبايل تستخدم شهادة محلية — وافق على تحذير الأمان أول مرة، ولازم نفس شبكة الواي فاي.</li>
+      </ul>
+      <p class="small">Avatar Studio تطبيق مستقل تمامًا؛ لا يضمّن كود أو رسوم veadotube أو OBS — هي مبنية على وثائقهما الرسمية كمفاهيم وواجهات فقط.</p>
+    </div>
+  </div>
+<script>
+fetch("/updates/latest.json", { cache: "no-store" })
+  .then(function (r) { return r.json(); })
+  .then(function (m) {
+    document.getElementById("version").textContent = m.version || "—";
+    document.getElementById("notes").textContent = m.notes || "";
+    var btn = document.getElementById("downloadBtn");
+    if (m.downloadUrl) {
+      btn.href = m.downloadUrl;
+      btn.textContent = "تحميل Setup.exe (ويندوز)";
+      btn.classList.remove("disabled");
+    }
+  })
+  .catch(function () {
+    document.getElementById("version").textContent = "—";
+  });
+</script>
+</body>
+</html>
