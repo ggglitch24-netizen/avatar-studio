@@ -46,7 +46,8 @@
       "output": "release"
     },
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "phone/index.html"
     ],
     "win": {
       "target": "nsis"

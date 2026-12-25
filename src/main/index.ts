@@ -1,6 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session } from "electron";
 import { join } from "node:path";
 import { registerRecordingHandlers } from "./recording";
+import { registerPhoneHostHandlers, stopPhoneHost } from "./phoneHost";
 
 // Screen/window capture: the renderer calls getDisplayMedia(); Electron asks
 // this handler which source to grant. We remember the source the user picked
@@ -116,11 +117,16 @@ app.whenReady().then(() => {
   installDisplayMediaHandler();
   installIpc();
   registerRecordingHandlers();
+  registerPhoneHostHandlers();
   createWindow();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on("before-quit", () => {
+  void stopPhoneHost();
 });
 
 app.on("window-all-closed", () => {

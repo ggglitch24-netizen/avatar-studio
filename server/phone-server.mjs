@@ -19,7 +19,8 @@ import selfsigned from "selfsigned";
 import { PairingGate, routeMessage } from "./signaling.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const phonePagePath = join(here, "..", "phone", "index.html");
+const defaultPhonePagePath = join(here, "..", "phone", "index.html");
+let phonePagePath = defaultPhonePagePath;
 
 const args = process.argv.slice(2);
 const argValue = (name, fallback) => {
@@ -144,6 +145,7 @@ export async function startPhoneServer(options = {}) {
   const listenHost = options.host ?? host;
   const httpOnly = options.http ?? useHttp;
   const pairingCode = options.code ?? code;
+  if (options.phonePagePath) phonePagePath = options.phonePagePath;
   gate = new PairingGate(pairingCode);
   clients.clear();
   roleSocket.clear();
@@ -155,12 +157,26 @@ export async function startPhoneServer(options = {}) {
     const tls = await buildHttpsOptions();
     server = https.createServer(tls, handleRequest);
   }
-  attachSignaling(server);
-  await new Promise((resolve) => server.listen(listenPort, listenHost, resolve));
+  const wss = attachSignaling(server);
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(listenPort, listenHost, () => {
+      server.removeListener("error", reject);
+      resolve(undefined);
+    });
+  });
   const ip = lanIp();
   const scheme = httpOnly ? "http" : "https";
   const urls = [`${scheme}://localhost:${listenPort}/phone`, `${scheme}://${ip}:${listenPort}/phone`];
-  return { server, code: pairingCode, urls, port: listenPort };
+  const close = async () => {
+    for (const ws of clients.keys()) {
+      try { ws.terminate(); } catch { /* already gone */ }
+    }
+    await new Promise((resolve) => wss.close(() => resolve(undefined)));
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(() => resolve(undefined)));
+  };
+  return { server, code: pairingCode, urls, port: listenPort, close };
 }
 
 // Run directly: `node server/phone-server.mjs`

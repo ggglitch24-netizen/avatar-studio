@@ -19,6 +19,7 @@ interface DesktopSourceInfo { id: string; name: string; isScreen: boolean; thumb
 interface UpdaterCheckResult { status: "dev" | "available" | "latest" | "error"; version?: string | null; message?: string }
 interface RecordingStartResult { ok: boolean; error?: string }
 interface RecordingStopResult { bytesWritten: number; chunkCount: number; filePath: string }
+interface PhoneHostState { running: boolean; url?: string; lanUrl?: string; code?: string; port?: number; qrDataUrl?: string; error?: string }
 interface AvatarStudioApi {
   getSources: () => Promise<DesktopSourceInfo[]>;
   setNextSource: (sourceId: string) => Promise<boolean>;
@@ -27,6 +28,9 @@ interface AvatarStudioApi {
   startRecordingFile: (filePath: string) => Promise<RecordingStartResult>;
   appendRecordingChunk: (chunk: ArrayBuffer) => Promise<boolean>;
   stopRecordingFile: () => Promise<RecordingStopResult | null>;
+  startPhoneHost: () => Promise<PhoneHostState>;
+  stopPhoneHost: () => Promise<PhoneHostState>;
+  phoneHostStatus: () => Promise<PhoneHostState>;
 }
 
 declare global {
@@ -167,6 +171,8 @@ export default function App() {
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneStatus, setPhoneStatus] = useState("—");
   const [phoneLatency, setPhoneLatency] = useState<number | null>(null);
+  const [hostState, setHostState] = useState<PhoneHostState | null>(null);
+  const [hostBusy, setHostBusy] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [phoneStreamActive, setPhoneStreamActive] = useState(false);
   const [lastPhoneControl, setLastPhoneControl] = useState<string>("—");
@@ -575,6 +581,10 @@ export default function App() {
     if (tab === "audio") void listMics();
   }, [tab]);
 
+  useEffect(() => {
+    if (tab === "phone") void refreshHostStatus();
+  }, [tab]);
+
   const stopAudio = () => {
     engineRef.current?.stop();
     micStreamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -631,6 +641,34 @@ export default function App() {
       });
     }
     phoneSessionRef.current.connect(phoneUrl, phoneCode);
+  };
+
+  const refreshHostStatus = async () => {
+    if (!window.api) return;
+    try { setHostState(await window.api.phoneHostStatus()); } catch { /* status is best-effort */ }
+  };
+
+  const startHostedServer = async () => {
+    if (!window.api) return;
+    setHostBusy(true);
+    try {
+      const st = await window.api.startPhoneHost();
+      setHostState(st);
+      if (st.running) {
+        if (st.url) setPhoneUrl(st.url.replace(/\/phone$/, ""));
+        if (st.code) setPhoneCode(st.code);
+      }
+    } catch (err) {
+      setHostState({ running: false, error: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
+  const stopHostedServer = async () => {
+    if (!window.api) return;
+    setHostBusy(true);
+    try { setHostState(await window.api.stopPhoneHost()); } finally { setHostBusy(false); }
   };
 
   const disconnectPhone = () => {
@@ -1058,14 +1096,42 @@ export default function App() {
             <h1>{t.phone}</h1>
             <p className="sub">
               {lang === "ar"
-                ? "الموبايل يبقى مايك: شغّل سيرفر الموبايل على الكمبيوتر (أمر npm run phone)، امسح الـ QR بالموبايل على نفس الواي فاي، اكتب كود الاقتران، والصوت هيوصل هنا ويتسجل — وتقدر تتحكم في الجين والمؤثر والمشاعر من صفحة الموبايل نفسها."
-                : "Your phone becomes the mic: run the phone server on this PC (npm run phone), scan the QR on the same Wi-Fi, enter the pairing code, and the audio arrives here to be recorded — gain, effect and emotions are controllable from the phone page itself."}
+                ? "الموبايل يبقى مايك: شغّل السيرفر من الزرار اللي تحت (من جوه البرنامج)، امسح الـ QR بالموبايل على نفس الواي فاي، اكتب كود الاقتران، والصوت هيوصل هنا ويتسجل — وتقدر تتحكم في علو الصوت والنبرة ودرجة الصوت والمؤثر والمشاعر من صفحة الموبايل نفسها."
+                : "Your phone becomes the mic: start the server with the button below (built into the app), scan the QR on the same Wi-Fi, enter the pairing code, and the audio arrives here to be recorded — volume, tone, pitch, effect and emotions are controllable from the phone page itself."}
             </p>
 
             <div className="notice notice-warn" style={{ marginBottom: 16 }}>
               {lang === "ar"
                 ? "متصفحات الموبايل بتطلب HTTPS عشان المايك يشتغل. السيرفر بيستخدم شهادة موقّعة ذاتيًا، فالموبايل هيطلّع تحذير أمان أول مرة — دوس «متقدم» ثم «المتابعة» (الشهادة للشبكة المحلية فقط)."
                 : "Phone browsers require HTTPS for the microphone. The server uses a self-signed certificate, so the phone will warn the first time — choose Advanced → Proceed (the cert is for local-network use only)."}
+            </div>
+
+            <div className="card">
+              <h2 style={{ marginTop: 0 }}>{lang === "ar" ? "سيرفر الموبايل (داخل البرنامج)" : "Phone server (built into the app)"}</h2>
+              {!window.api ? (
+                <p className="small">{lang === "ar" ? "تشغيل السيرفر من داخل البرنامج متاح في نسخة الويندوز (.exe). في معاينة المتصفح دي شغّل السيرفر المستقل بأمر npm run phone ووصّل بيه من الكارت اللي تحت." : "Hosting the server in-app is available in the Windows build. In this browser preview, run the standalone server (npm run phone) and connect with the card below."}</p>
+              ) : hostState?.running ? (
+                <div>
+                  <div className="row">
+                    {hostState.qrDataUrl && <img className="qr" src={hostState.qrDataUrl} alt="QR" />}
+                    <div className="grow">
+                      <p className="small">{lang === "ar" ? "امسح الـ QR بالموبايل (نفس الواي فاي) أو افتح الرابط، واكتب كود الاقتران ده:" : "Scan with your phone (same Wi-Fi) or open the URL, then enter this pairing code:"}</p>
+                      <p className="mono">{hostState.lanUrl}</p>
+                      <p className="mono" style={{ fontSize: 26, fontWeight: 800 }}>{hostState.code}</p>
+                      <p className="small">{lang === "ar" ? "الكود والعنوان اتكتبوا تلقائيًا في الخانات تحت — دوس «اتصال بالموبايل» وشغّل المايك من صفحة التليفون." : "URL and code were filled in below automatically — press “Connect phone” and start the mic on the phone page."}</p>
+                    </div>
+                  </div>
+                  <div className="row" style={{ marginTop: 12 }}>
+                    <button className="btn" disabled={hostBusy} onClick={() => void stopHostedServer()}>{lang === "ar" ? "إيقاف السيرفر" : "Stop server"}</button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <p className="small">{lang === "ar" ? "شغّل الـ QR وكود الاقتران من هنا مباشرة — من غير Node ولا أوامر." : "Start the QR + pairing code right here — no Node or commands needed."}</p>
+                  {hostState?.error && <div className="notice notice-err" style={{ marginBottom: 12 }}>{hostState.error}</div>}
+                  <button className="btn btn-primary" disabled={hostBusy} onClick={() => void startHostedServer()}>{lang === "ar" ? "تشغيل سيرفر الموبايل" : "Start phone server"}</button>
+                </div>
+              )}
             </div>
 
             <div className="card">
