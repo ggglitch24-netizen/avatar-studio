@@ -41,7 +41,7 @@ const APP_VERSION = "0.2.0";
 // this manifest is what the in-app "Check for updates" button reads first.
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
 // (or deploys the site permanently), point this at the permanent domain.
-const UPDATE_MANIFEST_URL = "https://racing-tempest-4qyqmid.tmp.now/updates/latest.json";
+const UPDATE_MANIFEST_URL = "https://brisk-flurry-gu67w1m.tmp.now/updates/latest.json";
 
 type Tab = "record" | "character" | "audio" | "phone" | "settings";
 type Lang = "ar" | "en";
