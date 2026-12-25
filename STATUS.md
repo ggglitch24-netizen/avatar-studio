@@ -320,3 +320,6 @@
 - Version bump 0.2.0 -> 0.2.1 (package.json, APP_VERSION, site/updates/latest.json notes). Live claimed feed (brisk-flurry-gu67w1m.tmp.now/updates/latest.json) still serves 0.2.0 — publishing 0.2.1 there needs owner token fix or a site redeploy from site/ (repo copy ready).
 - Both sites verified HTTP 200 at 18:08: program site brisk-flurry-gu67w1m.tmp.now (claimed, permanent) + phone site swift-neon-11fvam8.tmp.now (temp, claim deadline ~19:05). Owner page /home/user/avatar-studio-sites.html with both links presented.
 - Typecheck 0, Vitest 65/65, build OK; win-unpacked rebuilt (asar verified: 0.2.1 + brisk-flurry feed + swift-neon phone URL); zip /home/user/AvatarStudio-0.2.1-win.zip (172 MB).
+
+## later 11 — both sites permanent
+- Owner claimed the phone-site deployment (swift-neon-11fvam8.tmp.now) in chat; both sites verified HTTP 200 at 18:13 (program site brisk-flurry-gu67w1m.tmp.now "Avatar Studio — تحميل وتحديثات" + phone site swift-neon-11fvam8.tmp.now "مايك الموبايل — Avatar Studio", CDN PeerJS present). Both links are now permanent; /home/user/avatar-studio-sites.html updated and re-presented.
