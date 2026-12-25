@@ -1,0 +1,22 @@
+# Dependencies / build output
+node_modules/
+dist/
+release/
+out/
+*.log
+
+# Agent-specific skill copies (canonical copies live in .agents/skills/)
+/.claude/
+/data/
+
+# Local media imports from user testing (added in T4)
+*.mp4
+*.mkv
+*.webm
+!docs/**/*.webm
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

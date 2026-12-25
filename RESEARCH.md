@@ -1,0 +1,126 @@
+# Research notes (T0) — what we learned, from official docs only
+
+> We implement our own app. We do NOT copy veadotube's code, art, name or UI,
+> and we do NOT bundle its executable. OBS is GPL: learn concepts
+> (sources/scenes/encoding), do not paste its code.
+
+## 1. veadotube mini behavior (officialdocs, read 2026-12-25)
+
+Source: https://veado.tube/docs/usage/mini/ (v2.2 guide)
+
+- Core idea: per **state** (emotion), the avatar switches images based on
+  microphone activation, plus optional blinking.
+- Per state there are up to **4 image slots**:
+  1. mouth closed + eyes open ("idle/silent")
+  2. mouth open + eyes open ("talking")
+  3. mouth closed + eyes closed (blink while silent)
+  4. mouth open + eyes closed (blink while talking)
+  Fewer slots are fine (2 or even 1 image + motion effects).
+- **Animated images are supported**: `.gif`, animated PNG/WebP.
+  Animations stay **synchronized** when switching between open/closed
+  mouth (a GIF does not restart from frame 0 on speech). Optional
+  "play from start on state change". A non-looping animation plays once
+  and stops at the last frame.
+- **Unlimited states** (different emotions), each with its own images,
+  effects and shortcut. Shortcut modes include **while-pressed (hold)**.
+  Shortcuts can come from keyboard, mouse, gamepad, MIDI.
+- Effects per state (shake, wave, darken, ...) can be restricted to the
+  open-mouth or closed-mouth condition only.
+- Microphone: sensitivity slider (how loud to open the mouth) and a
+  second slider (delay before returning to closed mouth). Noise filtering
+  algorithm selectable. Push-to-talk supported. Can also listen to a
+  Discord/TeamSpeak user instead of a mic.
+- Recommended image size ~1024×1024, max ~2048×2048 (RAM: every frame is
+  decompressed in memory; big animated images are expensive).
+- Saves avatar as `.veado` files; program settings saved separately.
+- Display: position, scale, background color/image; pixelated mode for
+  pixel art. Intended to be captured by OBS (window / virtual cam).
+
+**Our improvements over this (per user request):** record the screen
+itself (OBS-like) with the avatar composited in, choose *which* audio is
+recorded (mic / system / one app), talking media can be a **video loop**
+(not only GIF), any number of custom emotion states each with idle +
+talking media and its own hotkey (press/hold/toggle), phone mic input,
+voice effects. That matches MASTER PROMPT tasks T2–T7.
+
+## 2. veadotube mini WebSocket API (for optional T11)
+
+Sources:
+- https://veado.tube/docs/tech/api/
+- https://veado.tube/docs/tech/api/nodes/
+
+- veadotube programs expose a WebSocket server (default `127.0.0.1:2424`
+  in examples). Clients must pass a display name or they are rejected.
+  Messages are prefixed with a channel name + `:` then JSON, e.g.
+  `nodes: {"event":"list"}`.
+- Instances are discoverable via files in the data folder's `instances`
+  folder (id = `mini-<16 hex launch ts>-<8 hex pid>`), or the CLI
+  (`./veadotube-mini -i 0 ...`), or plain GET requests
+  (`http://127.0.0.1:2424/?cmd0=nodes&cmd1=boolean&cmd2=mini`).
+- **mini always exposes exactly two nodes:**
+  - `boolean` id `mini`, name "push-to-talk" — get/set/toggle/clear.
+  - `stateEvents` id `mini`, name "avatar state" — a **state stack**:
+    `list` states; `push` / `pop` / `toggle` / `clear` / `set` events.
+    Top of stack = current state. State id == name (modern versions);
+    list payload includes `thumbHash`.
+- So T11 = a small WebSocket client: list states, then send
+  push/pop/toggle/set payloads, and set the push-to-talk boolean.
+
+## 3. OBS concepts we borrow (not code)
+
+- **Sources** (screen capture, window capture, audio source) arranged
+  into **scenes**; recording = encode the composed scene to a file.
+- For us: screen/window/region source + per-source audio (mic, system
+  loopback, or one app's process loopback) + avatar layer on top;
+  write encoded chunks to disk during recording (never buffer a whole
+  long recording in RAM — T2 test: 30 min recording, stable memory).
+
+## 4. REA (Reverse Engineer Anything) — T0 findings
+
+Sources: https://github.com/morluto/rea , https://rea.tools ,
+`docs/getting-started/installation.md` (read via search results).
+Package: npm `rea-agents` **7.2.0** (snapshot 2026-12-25).
+
+- Official sources only: `github.com/morluto/rea`, `rea.tools`, npm
+  package `rea-agents`. Requires Node 22.x ≥22.19, 24.x ≥24.11, or 26+.
+- `npx rea-agents setup` = interactive agent registration (MCP) + approval
+  + optional Hopper install; back up config first; restart agent after.
+  **Not run in sandbox** (non-interactive; also writes user config).
+- CLI works without setup: `npx -y rea-agents@latest --help` → works
+  (exit 0, `rea@7.2.0`). JS/Electron static analysis
+  (`analyze-javascript-application`) needs no native engine.
+- Use in this project: understand behavior of a *user-owned* artifact if
+  needed (e.g. import user's own avatar files). Not needed to copy mini —
+  official docs above already define the behavior + API we integrate with.
+
+## 5. Library version snapshot (npm registry, 2026-12-25)
+
+> Snapshot only. At T1 install time: re-read each README, check the
+> then-current version, and pin exact versions in `package.json`.
+
+| Package | Version seen | Used in |
+| --- | --- | --- |
+| electron | 45.8.2 | T1 |
+| electron-vite | 6.0.0 | T1 |
+| electron-builder | 26.18.0 | T1/T10 |
+| react / react-dom | 19.3.1 | T1 |
+| vite | 8.4.6 | T1 |
+| typescript | 7.1.2 | T1 |
+| vitest | 5.1.2 | T1+ |
+| uiohook-napi | 1.5.5 | T5 (native; needs VS Build Tools on Windows) |
+| @sapphi-red/web-noise-suppressor | 0.4.2 | T7 |
+| @soundtouchjs/audio-worklet | 2.1.1 | T7 (MPL-2.0 per prompt — verify) |
+| ws | 8.23.4 | T6 |
+| selfsigned | 5.5.0 | T6 |
+| qrcode | 1.5.4 | T6 |
+| electron-updater | 6.8.11 | T10 |
+| loopback-capture | 5.0.0 | T3 candidate A (claims WASAPI process loopback) |
+| @ventsin/audio-capture | 0.1.0 | T3 candidate B (claims WASAPI process loopback) |
+| ffmpeg-static | 5.3.0 | ⚠️ GPL build — prompt says do NOT bundle; source an LGPL build instead if FFmpeg is bundled at all |
+
+Electron APIs named in the prompt (verify in current docs at T1):
+`desktopCapturer`, `session.setDisplayMediaRequestHandler` with
+`audio: 'loopback'` for system audio, `backgroundThrottling: false`
+for hidden avatar window. `globalShortcut` has no key-release event,
+hence `uiohook-napi` for press/release/hold detection (only matches our
+configured shortcuts; never log/store/send keystrokes).
