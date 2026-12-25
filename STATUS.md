@@ -274,3 +274,25 @@
   Electron app (Phone tab start/stop + QR + code) so no external Node /
   `npm run phone` is needed on the user's PC. Standalone server stays
   for development. Electron-side hosting needs a manual Windows check.
+
+## Update 2026-12-25 (later 7): phone server hosted INSIDE the app (T6)
+- New Phone-tab card "سيرفر الموبايل (داخل البرنامج)": Start/Stop buttons run
+  the signaling server in-process via IPC (phone-host:start/stop/status) —
+  HTTPS self-signed on :8443, fresh 6-digit pairing code, QR (LAN URL) +
+  code shown in-app and auto-filled into the connect fields. No external
+  Node / `npm run phone` needed (standalone server remains for dev).
+- Plumbing: src/main/phoneHost.ts (lifecycle + QR; dynamic import of
+  server/phone-server.mjs — rollup emits an out/main/phone-server-*.js chunk,
+  verified in bundle + asar). Backward-compatible server refactor:
+  options.phonePagePath, returned close(), listen errors reject.
+  preload bridge + App.tsx interface/state/UI; builder files now include
+  phone/index.html (verified in asar); before-quit stops the host.
+- Verified here: vitest 65/65; phone integration PASS; typecheck 0;
+  close() smoke (start → page served → close → down); build OK; browser
+  preview Phone tab shows the graceful fallback (shots/phone-host-fallback.png).
+- NOT yet verified (needs the owner's Windows run): pressing Start inside
+  the packaged exe — main-process hosting, cert, asar page path, and phone
+  pairing against the in-app server.
+- Deliverable: /home/user/AvatarStudio-0.2.0-win.zip rebuilt (same version
+  number, new contents incl. hosting + new updates URL). Next: T3 Windows
+  gates (per-app WASAPI, real recording); GitHub link for Setup.exe CI.
