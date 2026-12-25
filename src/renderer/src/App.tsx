@@ -40,7 +40,7 @@ declare global {
 }
 
 // Keep in sync with package.json "version".
-const APP_VERSION = "0.2.0";
+const APP_VERSION = "0.2.1";
 // Static updates site (Vercel). Artifacts themselves live on GitHub Releases;
 // this manifest is what the in-app "Check for updates" button reads first.
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
@@ -711,24 +711,38 @@ export default function App() {
   };
 
   // ---- updates -------------------------------------------------------------------
-  const checkUpdates = async () => {
-    setUpdateChecking(true);
-    setUpdateResult(null);
+  const checkUpdates = async (silent = false) => {
+    if (!silent) {
+      setUpdateChecking(true);
+      setUpdateResult(null);
+    }
     try {
       const res = await fetch(UPDATE_MANIFEST_URL, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json: unknown = await res.json();
       setUpdateResult(parseUpdateManifest(json, APP_VERSION));
     } catch (err) {
-      setUpdateResult(
-        lang === "ar"
-          ? `تعذّر التحقق من التحديثات: ${err instanceof Error ? err.message : String(err)}`
-          : `Could not check for updates: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      if (!silent) {
+        setUpdateResult(
+          lang === "ar"
+            ? `تعذّر التحقق من التحديثات: ${err instanceof Error ? err.message : String(err)}`
+            : `Could not check for updates: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     } finally {
-      setUpdateChecking(false);
+      if (!silent) setUpdateChecking(false);
     }
   };
+
+  // Auto-check once per launch: updates surface inside the app itself
+  // (banner below) instead of needing a manual visit to Settings.
+  const didAutoCheckRef = useRef(false);
+  useEffect(() => {
+    if (didAutoCheckRef.current) return;
+    didAutoCheckRef.current = true;
+    void checkUpdates(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const formatTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -764,6 +778,24 @@ export default function App() {
       </aside>
 
       <main className="main">
+        {updateResult && typeof updateResult === "object" && updateResult.status === "update-available" && (
+          <div className="notice notice-ok" style={{ marginBottom: 16 }}>
+            🎉 {lang === "ar" ? "في تحديث جديد للبرنامج" : "A new program update is available"}:{" "}
+            <span className="mono">{updateResult.latestVersion}</span>
+            {updateResult.notes && <div>{updateResult.notes}</div>}
+            {updateResult.downloadUrl ? (
+              <a href={updateResult.downloadUrl} target="_blank" rel="noreferrer">
+                {lang === "ar" ? "تحميل التحديث" : "Download update"}
+              </a>
+            ) : (
+              <span className="small">
+                {lang === "ar"
+                  ? "التحميل من موقع البرنامج — الرابط في تاب الإعدادات."
+                  : "Download from the program website — link is in the Settings tab."}
+              </span>
+            )}
+          </div>
+        )}
         {tab === "record" && (
           <section>
             <h1>{t.record}</h1>

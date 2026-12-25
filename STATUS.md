@@ -313,3 +313,10 @@
 - App PHONE_SITE_URL updated to the new URL; Windows zip rebuilt (asar verified containing swift-neon URL), /home/user/AvatarStudio-0.2.0-win.zip updated.
 - Added .github/workflows/build-windows.yml (windows-latest: test + typecheck + NSIS pack + artifact/release upload) — ready instantly once the repo is pushed to GitHub (still needs owner GitHub repo; package.json TODO_OWNER/TODO_REPO unchanged).
 - Still gated on owner's Windows PC: T2 real GUI recording/ffprobe/30-min memory, T3 WASAPI per-app capture, real-phone test, in-exe LAN host test.
+
+## later 10 — in-app auto-update check + 0.2.1 + sites page
+- Owner policy: updates must arrive INSIDE the program, not opened here in chat. Web preview no longer opened/presented for updates.
+- App: checkUpdates(silent) + auto-check once per launch (useRef guard); silent failures stay invisible, but a newer manifest now shows a global banner on every tab (version + notes + download link when present). Manual button behavior unchanged.
+- Version bump 0.2.0 -> 0.2.1 (package.json, APP_VERSION, site/updates/latest.json notes). Live claimed feed (brisk-flurry-gu67w1m.tmp.now/updates/latest.json) still serves 0.2.0 — publishing 0.2.1 there needs owner token fix or a site redeploy from site/ (repo copy ready).
+- Both sites verified HTTP 200 at 18:08: program site brisk-flurry-gu67w1m.tmp.now (claimed, permanent) + phone site swift-neon-11fvam8.tmp.now (temp, claim deadline ~19:05). Owner page /home/user/avatar-studio-sites.html with both links presented.
+- Typecheck 0, Vitest 65/65, build OK; win-unpacked rebuilt (asar verified: 0.2.1 + brisk-flurry feed + swift-neon phone URL); zip /home/user/AvatarStudio-0.2.1-win.zip (172 MB).
