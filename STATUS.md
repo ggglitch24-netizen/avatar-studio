@@ -339,3 +339,11 @@
 - phone-site/ re-synced (CDN PeerJS variant) and redeployed to production via CLI (swift-neon-11fvam8-cook-6d36.vercel.app); live page verified: inputmode + autoConnectTimer present.
 - Headless E2E PASS (vite on 5188, not presented): open Phone tab -> code 420539 appeared WITHOUT clicking -> typed digits on phone page -> auto-connected (auth-ok, no button click) -> mic -> WebRTC connected (internet) -> app audio-streaming+recording. Zero page errors.
 - Typecheck 0, Vitest 65/65; win zip rebuilt with all of the above (asar verified domains + numeric-code constants), /home/user/AvatarStudio-0.2.1-win.zip.
+
+## later 14 — update published: GitHub repo + CI Setup.exe + live manifest
+- Owner approved GitHub device login (ggglitch24-netizen) + workflow scope refresh.
+- Created PUBLIC repo https://github.com/ggglitch24-netizen/avatar-studio, pushed main; package.json publish set to github ggglitch24-netizen/avatar-studio (TODO placeholders replaced).
+- CI fixes along the way: added missing `npm run build` step (asar entry missing), added `permissions: contents: write` (release creation was denied). Final run green: build -> NSIS pack -> artifact -> Release v0.2.1.
+- Release assets: Avatar.Studio.Setup.0.2.1.exe + latest.yml at https://github.com/ggglitch24-netizen/avatar-studio/releases/tag/v0.2.1 (Setup.exe installs embed app-update.yml -> GitHub feed, so installed builds auto-update via electron-updater from now on).
+- Vercel 100MB/file limit blocks hosting the 172MB portable zip on the site; irrelevant now — manifest downloadUrl points to the GitHub Setup.exe asset. Site redeployed to production (brisk-flurry-gu67w1m-cook-6d36.vercel.app): live manifest = 0.2.1 + downloadUrl (Setup.exe), site download button wired to same. (Production-alias propagation took ~1 min.)
+- Result: 0.2.0 installs auto-check on launch -> banner with direct Setup.exe download; program website button downloads the same. Future releases: bump version, update site/updates/latest.json, tag vX.Y.Z -> CI publishes everything.
