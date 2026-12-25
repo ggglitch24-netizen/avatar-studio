@@ -61,8 +61,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "TODO_OWNER",
-        "repo": "TODO_REPO"
+        "owner": "ggglitch24-netizen",
+        "repo": "avatar-studio"
       }
     ]
   }

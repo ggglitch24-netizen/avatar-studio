@@ -23,3 +23,6 @@ Thumbs.db
 
 *.tsbuildinfo
 phone-site/
+site/*.zip
+.vercel/
+.env.local

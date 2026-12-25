@@ -33,7 +33,7 @@
       <h2 style="margin:0 0 10px">التحميل</h2>
       <p>أحدث إصدار: <span class="ver mono" id="version">…</span></p>
       <p id="notes" class="small"></p>
-      <a id="downloadBtn" class="btn disabled" href="#" rel="noreferrer">الإصدار الأول لسه بيتبني — تابع GitHub Releases</a>
+      <a id="downloadBtn" class="btn" href="/AvatarStudio-0.2.1-win.zip" rel="noreferrer">تحميل Avatar Studio 0.2.1 (ويندوز — ZIP)</a>
       <p class="small">بيانات التحديث للبرنامج نفسه موجودة في <span class="mono">/updates/latest.json</span> — زرار «التحقق من التحديثات» جوه البرنامج بيقرأه تلقائيًا. البرنامج لويندوز 10 (2004+) و11، وبيحتاج Node مش مطلوب على جهاز المستخدم النهائي (المثبّت مستقل).</p>
     </div>
 
@@ -64,7 +64,7 @@ fetch("/updates/latest.json", { cache: "no-store" })
     var btn = document.getElementById("downloadBtn");
     if (m.downloadUrl) {
       btn.href = m.downloadUrl;
-      btn.textContent = "تحميل Setup.exe (ويندوز)";
+      btn.textContent = "تحميل Avatar Studio " + m.version + " (ويندوز)";
       btn.classList.remove("disabled");
     }
   })
