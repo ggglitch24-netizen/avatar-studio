@@ -45,10 +45,10 @@ const APP_VERSION = "0.2.1";
 // this manifest is what the in-app "Check for updates" button reads first.
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
 // (or deploys the site permanently), point this at the permanent domain.
-const UPDATE_MANIFEST_URL = "https://brisk-flurry-gu67w1m.tmp.now/updates/latest.json";
+const UPDATE_MANIFEST_URL = "https://brisk-flurry-gu67w1m-cook-6d36.vercel.app/updates/latest.json";
 // Public phone-control website (Vercel). The phone page served from here
 // uses internet mode (PeerJS broker + WebRTC) instead of the LAN server.
-const PHONE_SITE_URL = "https://swift-neon-11fvam8.tmp.now";
+const PHONE_SITE_URL = "https://swift-neon-11fvam8-cook-6d36.vercel.app";
 
 type Tab = "record" | "character" | "audio" | "phone" | "settings";
 type Lang = "ar" | "en";

@@ -323,3 +323,11 @@
 
 ## later 11 — both sites permanent
 - Owner claimed the phone-site deployment (swift-neon-11fvam8.tmp.now) in chat; both sites verified HTTP 200 at 18:13 (program site brisk-flurry-gu67w1m.tmp.now "Avatar Studio — تحميل وتحديثات" + phone site swift-neon-11fvam8.tmp.now "مايك الموبايل — Avatar Studio", CDN PeerJS present). Both links are now permanent; /home/user/avatar-studio-sites.html updated and re-presented.
+
+## later 12 — CLI permanent publishing (owner logged in CLI)
+- Owner approved `vercel login` device flow (XJTF-BQQX) in sandbox CLI 69.10.0 → authenticated as ggglitch24-8463 (team cook-6d36). CLI is now the permanent publish path (connector token stays read-only).
+- Claimed projects found: brisk-flurry-gu67w1m (program site), swift-neon-11fvam8 (phone site), racing-tempest-4qyqmid (old v0.1.0).
+- Deployed site/ -> brisk-flurry-gu67w1m production and phone-site/ -> swift-neon-11fvam8 production (2026-12-25 18:16). New production domains initially sat behind SSO Deployment Protection (public 302 to vercel.com login); disabled via `vercel project protection disable <project> --vercel-authentication -y` on both.
+- Permanent public links (verified 200): program https://brisk-flurry-gu67w1m-cook-6d36.vercel.app/ (manifest now serves 0.2.1), phone https://swift-neon-11fvam8-cook-6d36.vercel.app/ (CDN PeerJS page). Old *.tmp.now deployment URLs remain as immutable public snapshots.
+- App URLs switched to the vercel.app production domains (UPDATE_MANIFEST_URL + PHONE_SITE_URL); typecheck 0, Vitest 65/65; win zip rebuilt (asar verified both domains + 0.2.1) /home/user/AvatarStudio-0.2.1-win.zip. In-app auto-check now discovers 0.2.1 for 0.2.0 installs (banner in-app).
+- Note: `vercel curl` auto-created a Protection Bypass automation secret on brisk-flurry project; harmless while protection is off (revocable in project settings).
