@@ -216,3 +216,14 @@ configured shortcuts; never log/store/send keystrokes).
   `--use-file-for-fake-audio-capture` with a 44.1 kHz wav works (a 48 kHz
   wav gave `NotSupportedError` in this Chromium build). With NS+EC on, a
   pure sine is attenuated ~3× at the source, but the meter still reads ~10%.
+
+## 9. Vercel CLI anonymous-deploy state (2026-12-25)
+
+- A second `vercel deploy --temporary` can fail with "Your temporary
+  deployment has expired" when local anonymous state from a previous
+  (claimed/expired) temporary deployment lingers. Removing `site/.vercel`
+  and the local CLI state (`~/.config/vercel`, `~/.local/share/vercel`)
+  and retrying minted a fresh temporary deployment successfully.
+- The Arena Vercel connector token cannot list teams (Access denied) even
+  with flat-arg calls, so it cannot deploy into the owner's team project;
+  authenticated deploys require `vercel login` on the owner's machine.

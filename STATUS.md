@@ -232,3 +232,27 @@
   existing racing-tempest project), `vercel deploy --prod`. Once live,
   even the installed 0.1.0 app will offer 0.2.0 on re-check (mechanism
   already proven by the owner's screenshot reaching the live manifest).
+
+## Update 2026-12-25 (later 5): Vercel playbook setup + fresh temporary hosting
+- Followed the owner's playbook URL (vercel.com/get-started.md?team=cook-6d36,
+  both chunks). Verified state: CLI 69.10.0 installed; guidance = standalone
+  skills (deploy-to-vercel + vercel-cli-with-tokens, global; plugin route
+  previously blocked — no supported agents in the Arena sandbox). MCP route
+  here is the Arena Vercel connector: connected, but list_teams returns
+  Access denied (token lacks team scope) — authenticated MCP check FAILED.
+  CLI whoami: Logged out; no VERCEL_TOKEN in env (tokens never via chat).
+- First `vercel deploy --temporary` attempt failed: "Your temporary
+  deployment has expired" (stale anonymous state from the first temp
+  deployment, since claimed). Workaround: remove site/.vercel + local CLI
+  state, retry — succeeded.
+- NEW temporary deployment live: https://brisk-flurry-gu67w1m.tmp.now
+  (HTTP 200; /updates/latest.json = 0.2.0 manifest, verified). Claim link
+  sent to the owner in chat only (60-minute expiry, not stored in repo).
+- App UPDATE_MANIFEST_URL switched to the new URL; bundle verified to
+  contain it; Windows zip rebuilt (/home/user/AvatarStudio-0.2.0-win.zip,
+  asar 1653 files incl. worklet — builder "Killed" notice again benign).
+  Tests still 65/65, typecheck 0.
+- Caveat told to owner: installs built before this change (incl. the 0.1.0
+  in his screenshot) still read the OLD claimed site (manifest 0.1.0). To
+  make updates appear there he must deploy once from his own logged-in PC
+  (`vercel link` → racing-tempest, `vercel deploy --prod`).
