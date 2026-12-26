@@ -1,6 +1,6 @@
 {
   "version": "0.2.2",
-  "downloadUrl": "https://github.com/ggglitch24-netizen/avatar-studio/releases/download/v0.2.1/Avatar.Studio.Setup.0.2.1.exe",
+  "downloadUrl": "https://github.com/ggglitch24-netizen/avatar-studio/releases/download/v0.2.2/Avatar.Studio.Setup.0.2.2.exe",
   "notes": "تحديث 0.2.2: زرار «التحقق من التحديثات» بقى يحدّث فعليًا جوه البرنامج (تحميل من GitHub + تثبيت بعد إعادة التشغيل)، حفظ الإعدادات (اللغة/الصوت/مكان الشخصية) بين التشغيلات، وحفظ رقم ربط الموبايل في صفحة التليفون.",
   "publishedAt": "2026-12-25"
 }
