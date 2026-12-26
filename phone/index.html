@@ -198,6 +198,7 @@ let peer = null;
 let peerConn = null;
 let peerCall = null;
 let currentCode = "";
+try { const savedPhoneCode = localStorage.getItem("avs-phone-code"); if (savedPhoneCode) $("code").value = savedPhoneCode; } catch {}
 
 function setStatus(text, mode) {
   $("status").textContent = text;
@@ -359,6 +360,7 @@ $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("connect
 
 $("connectBtn").addEventListener("click", () => {
   const code = $("code").value.trim();
+  try { if (code) localStorage.setItem("avs-phone-code", code); } catch {}
   if (!code) { setStatus("اكتب كود الاقتران الأول", "err"); return; }
   if (INTERNET_MODE) { connectPeerJs(code); return; }
   ws?.close();

@@ -111,6 +111,40 @@ function installIpc(): void {
       return { status: "error", message: err instanceof Error ? err.message : String(err) };
     }
   });
+
+  let updaterProgressWired = false;
+  let updaterSender: { send: (channel: string, ...args: unknown[]) => void; isDestroyed: () => boolean } | null = null;
+  ipcMain.handle("updater:download", async (event) => {
+    if (!app.isPackaged) return { ok: false, message: "Updates only run in the installed app." };
+    try {
+      const { autoUpdater } = await import("electron-updater");
+      autoUpdater.autoDownload = false;
+      updaterSender = event.sender;
+      if (!updaterProgressWired) {
+        updaterProgressWired = true;
+        autoUpdater.on("download-progress", (prog) => {
+          if (updaterSender && !updaterSender.isDestroyed()) {
+            updaterSender.send("updater:progress", Math.round(prog.percent));
+          }
+        });
+      }
+      await autoUpdater.downloadUpdate();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle("updater:install", async () => {
+    if (!app.isPackaged) return { ok: false };
+    try {
+      const { autoUpdater } = await import("electron-updater");
+      autoUpdater.quitAndInstall();
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
 }
 
 app.whenReady().then(() => {

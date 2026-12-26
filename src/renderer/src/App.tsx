@@ -24,6 +24,9 @@ interface AvatarStudioApi {
   getSources: () => Promise<DesktopSourceInfo[]>;
   setNextSource: (sourceId: string) => Promise<boolean>;
   checkForUpdates: () => Promise<UpdaterCheckResult>;
+  downloadUpdate: () => Promise<{ ok: boolean; message?: string }>;
+  installUpdate: () => Promise<{ ok: boolean }>;
+  onUpdateProgress: (cb: (percent: number) => void) => () => void;
   chooseRecordingPath: (defaultName: string) => Promise<string | null>;
   startRecordingFile: (filePath: string) => Promise<RecordingStartResult>;
   appendRecordingChunk: (chunk: ArrayBuffer) => Promise<boolean>;
@@ -40,7 +43,7 @@ declare global {
 }
 
 // Keep in sync with package.json "version".
-const APP_VERSION = "0.2.1";
+const APP_VERSION = "0.2.2";
 // Static updates site (Vercel). Artifacts themselves live on GitHub Releases;
 // this manifest is what the in-app "Check for updates" button reads first.
 // NOTE: currently a temporary Vercel deployment — after the owner claims it
@@ -85,9 +88,30 @@ function normalizeHotkey(key: string): string {
   return key.trim().toLowerCase();
 }
 
+const SETTINGS_KEY = "avatar-studio-settings-v1";
+function loadSavedSettings(): Record<string, unknown> {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+function numSetting(v: unknown, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+function boolSetting(v: unknown, fallback: boolean): boolean {
+  return typeof v === "boolean" ? v : fallback;
+}
+function strSetting(v: unknown, fallback: string): string {
+  return typeof v === "string" && v ? v : fallback;
+}
+
 export default function App() {
+  const saved = useRef(loadSavedSettings()).current;
   const [tab, setTab] = useState<Tab>("record");
-  const [lang, setLang] = useState<Lang>("ar");
+  const [lang, setLang] = useState<Lang>(() => (saved.lang === "en" ? "en" : "ar"));
   const t = T[lang];
 
   // ---- character state -------------------------------------------------
@@ -96,13 +120,13 @@ export default function App() {
   const [currentStateId, setCurrentStateId] = useState("calm");
   const [talking, setTalking] = useState(false);
   const [manualTalk, setManualTalk] = useState(false);
-  const [threshold, setThreshold] = useState(0.08);
+  const [threshold, setThreshold] = useState(() => numSetting(saved.threshold, 0.08));
   const [capturingHotkeyFor, setCapturingHotkeyFor] = useState<string | null>(null);
   const [newStateName, setNewStateName] = useState("");
-  const [avatarX, setAvatarX] = useState(72);
-  const [avatarY, setAvatarY] = useState(78);
-  const [avatarScale, setAvatarScale] = useState(38);
-  const [avatarFlip, setAvatarFlip] = useState(false);
+  const [avatarX, setAvatarX] = useState(() => numSetting(saved.avatarX, 72));
+  const [avatarY, setAvatarY] = useState(() => numSetting(saved.avatarY, 78));
+  const [avatarScale, setAvatarScale] = useState(() => numSetting(saved.avatarScale, 38));
+  const [avatarFlip, setAvatarFlip] = useState(() => boolSetting(saved.avatarFlip, false));
   const [dragSlot, setDragSlot] = useState<string | null>(null);
 
   const statesRef = useRef(states);
@@ -125,7 +149,7 @@ export default function App() {
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordSecs, setRecordSecs] = useState(0);
-  const [fps, setFps] = useState(30);
+  const [fps, setFps] = useState(() => numSetting(saved.fps, 30));
   const [cropEnabled, setCropEnabled] = useState(false);
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 70, h: 70 });
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -151,16 +175,16 @@ export default function App() {
   // ---- audio ------------------------------------------------------------
   const engineRef = useRef<AudioEngine | null>(null);
   if (!engineRef.current) engineRef.current = new AudioEngine();
-  const [audioKind, setAudioKind] = useState<AudioInputKind>("mic");
+  const [audioKind, setAudioKind] = useState<AudioInputKind>(() => (saved.audioKind === "system" || saved.audioKind === "phone" ? saved.audioKind : "mic"));
   const [audioOn, setAudioOn] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedMicId, setSelectedMicId] = useState("");
-  const [gain, setGain] = useState(1);
+  const [gain, setGain] = useState(() => numSetting(saved.gain, 1));
   const [muted, setMuted] = useState(false);
-  const [noiseOn, setNoiseOn] = useState(true);
-  const [monitorOn, setMonitorOn] = useState(false);
-  const [presetId, setPresetId] = useState<PresetId>("normal");
+  const [noiseOn, setNoiseOn] = useState(() => boolSetting(saved.noiseOn, true));
+  const [monitorOn, setMonitorOn] = useState(() => boolSetting(saved.monitorOn, false));
+  const [presetId, setPresetId] = useState<PresetId>(() => (typeof saved.presetId === "string" ? (saved.presetId as PresetId) : "normal"));
   const [audioError, setAudioError] = useState<string | null>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -170,7 +194,7 @@ export default function App() {
     typeof window !== "undefined" && window.location.protocol.startsWith("http")
       ? `${window.location.protocol}//${window.location.hostname}:8443`
       : "https://localhost:8443";
-  const [phoneUrl, setPhoneUrl] = useState(defaultPhoneUrl);
+  const [phoneUrl, setPhoneUrl] = useState(() => strSetting(saved.phoneUrl, defaultPhoneUrl));
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneStatus, setPhoneStatus] = useState("—");
   const [phoneLatency, setPhoneLatency] = useState<number | null>(null);
@@ -186,6 +210,9 @@ export default function App() {
   // ---- settings / updates -------------------------------------------------
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | string | null>(null);
+  const [updateDownloading, setUpdateDownloading] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updateReady, setUpdateReady] = useState(false);
 
   const applyCurrentFromController = () => setCurrentStateId(controllerRef.current.currentId);
 
@@ -720,10 +747,61 @@ export default function App() {
   };
 
   // ---- updates -------------------------------------------------------------------
+  const downloadAndStageUpdate = async () => {
+    const api = window.api;
+    if (!api?.downloadUpdate) return;
+    setUpdateDownloading(true);
+    setUpdateProgress(0);
+    try {
+      const r = await api.downloadUpdate();
+      if (r.ok) {
+        setUpdateReady(true);
+        setUpdateProgress(100);
+      } else if (r.message) {
+        setUpdateResult(r.message);
+      }
+    } catch (err) {
+      setUpdateResult(
+        lang === "ar"
+          ? `تعذّر تحميل التحديث: ${err instanceof Error ? err.message : String(err)}`
+          : `Could not download the update: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setUpdateDownloading(false);
+    }
+  };
+
   const checkUpdates = async (silent = false) => {
     if (!silent) {
       setUpdateChecking(true);
       setUpdateResult(null);
+      setUpdateReady(false);
+      setUpdateProgress(null);
+    }
+    // Preferred path in the installed app: electron-updater (GitHub feed).
+    // Pressing the button checks, downloads, and stages the update;
+    // the banner then offers restart-and-install.
+    const api = window.api;
+    if (api?.checkForUpdates) {
+      try {
+        const r = await api.checkForUpdates();
+        if (r.status === "available") {
+          setUpdateResult({ status: "update-available", latestVersion: r.version ?? "", downloadUrl: "", notes: "" });
+          if (!silent) {
+            setUpdateChecking(false);
+            void downloadAndStageUpdate();
+          }
+          return;
+        }
+        if (r.status === "latest") {
+          setUpdateResult({ status: "up-to-date", latestVersion: r.version ?? APP_VERSION });
+          if (!silent) setUpdateChecking(false);
+          return;
+        }
+        // dev/error: fall through to the manifest check below
+      } catch {
+        // fall through to the manifest check below
+      }
     }
     try {
       const res = await fetch(UPDATE_MANIFEST_URL, { cache: "no-store" });
@@ -752,6 +830,21 @@ export default function App() {
     void checkUpdates(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const off = window.api?.onUpdateProgress?.((pct) => setUpdateProgress(pct));
+    return () => { off?.(); };
+  }, []);
+
+  // Persist everyday preferences across restarts.
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        lang, threshold, avatarX, avatarY, avatarScale, avatarFlip, fps,
+        audioKind, gain, noiseOn, monitorOn, presetId, phoneUrl,
+      }));
+    } catch { /* storage unavailable */ }
+  }, [lang, threshold, avatarX, avatarY, avatarScale, avatarFlip, fps, audioKind, gain, noiseOn, monitorOn, presetId, phoneUrl]);
 
   const formatTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -792,7 +885,19 @@ export default function App() {
             🎉 {lang === "ar" ? "في تحديث جديد للبرنامج" : "A new program update is available"}:{" "}
             <span className="mono">{updateResult.latestVersion}</span>
             {updateResult.notes && <div>{updateResult.notes}</div>}
-            {updateResult.downloadUrl ? (
+            {updateReady ? (
+              <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={() => void window.api?.installUpdate()}>
+                {lang === "ar" ? "إعادة تشغيل وتثبيت التحديث الآن" : "Restart and install the update now"}
+              </button>
+            ) : updateDownloading ? (
+              <div className="small" style={{ marginTop: 8 }}>
+                ⏳ {lang === "ar" ? "بيحمّل التحديث" : "Downloading update"}… {updateProgress ?? 0}%
+              </div>
+            ) : window.api?.downloadUpdate ? (
+              <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={() => void downloadAndStageUpdate()}>
+                {lang === "ar" ? "تحميل التحديث وتثبيته" : "Download and install update"}
+              </button>
+            ) : updateResult.downloadUrl ? (
               <a href={updateResult.downloadUrl} target="_blank" rel="noreferrer">
                 {lang === "ar" ? "تحميل التحديث" : "Download update"}
               </a>
@@ -1297,9 +1402,19 @@ export default function App() {
                 <div className="notice notice-ok" style={{ marginTop: 14 }}>
                   🎉 {lang === "ar" ? "في إصدار جديد" : "New version available"}: <span className="mono">{updateResult.latestVersion}</span>
                   {updateResult.notes && <div>{updateResult.notes}</div>}
-                  {updateResult.downloadUrl && (
+                  {updateReady ? (
+                    <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={() => void window.api?.installUpdate()}>
+                      {lang === "ar" ? "إعادة تشغيل وتثبيت التحديث الآن" : "Restart and install the update now"}
+                    </button>
+                  ) : updateDownloading ? (
+                    <div className="small" style={{ marginTop: 8 }}>⏳ {lang === "ar" ? "بيحمّل التحديث" : "Downloading update"}… {updateProgress ?? 0}%</div>
+                  ) : window.api?.downloadUpdate ? (
+                    <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={() => void downloadAndStageUpdate()}>
+                      {lang === "ar" ? "تحميل التحديث وتثبيته في البرنامج" : "Download and install in the app"}
+                    </button>
+                  ) : updateResult.downloadUrl ? (
                     <a href={updateResult.downloadUrl} target="_blank" rel="noreferrer">{lang === "ar" ? "تحميل الإصدار الجديد" : "Download the new version"}</a>
-                  )}
+                  ) : null}
                 </div>
               )}
               {updateResult && typeof updateResult === "object" && updateResult.status === "up-to-date" && (
@@ -1315,8 +1430,8 @@ export default function App() {
               )}
               <p className="small" style={{ marginTop: 12 }}>
                 {lang === "ar"
-                  ? "آلية النشر: كل إصدار جديد بيتبني كـ Setup.exe وبيترفع مع ملف latest.yml على GitHub Releases، وموقع التحديثات (Vercel) بيحتوي البيان وصفحة التحميل. التثبيت التلقائي الكامل جوه البرنامج (electron-updater) بيشتغل بعد ربط الريبو العام — لحد دلوقتي الزرار بيتحقق وبيوريك رابط التحميل."
-                  : "How publishing works: each new release is built as Setup.exe and uploaded with latest.yml to GitHub Releases; the updates site (Vercel) hosts the manifest and download page. Full in-app auto-install (electron-updater) activates once the public repo is linked — until then this button checks and shows the download link."}
+                  ? "آلية النشر: كل إصدار جديد بيتبني كـ Setup.exe وبيترفع مع ملف latest.yml على GitHub Releases. دوس «التحقق من التحديثات» والبرنامج هيحمّل التحديث لوحده ويجهّزه — وبعدين دوس «إعادة تشغيل وتثبيت» وهو هيتثبّت ويفتح على النسخة الجديدة. (في نسخة المتصفح التحقق بيتم عبر بيان الموقع ولينك التحميل.)"
+                  : "How publishing works: each release is built as Setup.exe with latest.yml on GitHub Releases. Press “Check for updates” and the app downloads the update itself, then “Restart and install” applies it. (In the browser preview, checking uses the website manifest + download link.)"}
               </p>
             </div>
           </section>

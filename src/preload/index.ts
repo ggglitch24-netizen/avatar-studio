@@ -39,6 +39,13 @@ const api = {
   setNextSource: (sourceId: string): Promise<boolean> =>
     ipcRenderer.invoke("desktop:set-next-source", sourceId),
   checkForUpdates: (): Promise<UpdaterCheckResult> => ipcRenderer.invoke("updater:check"),
+  downloadUpdate: (): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke("updater:download"),
+  installUpdate: (): Promise<{ ok: boolean }> => ipcRenderer.invoke("updater:install"),
+  onUpdateProgress: (cb: (percent: number) => void) => {
+    const listener = (...args: unknown[]) => cb(typeof args[1] === "number" ? args[1] : 0);
+    ipcRenderer.on("updater:progress", listener);
+    return () => { ipcRenderer.removeListener("updater:progress", listener); };
+  },
   chooseRecordingPath: (defaultName: string): Promise<string | null> =>
     ipcRenderer.invoke("recording:choose-path", defaultName),
   startRecordingFile: (filePath: string): Promise<RecordingStartResult> =>
